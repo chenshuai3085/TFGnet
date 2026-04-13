@@ -1,0 +1,36 @@
+# Data files
+dataset/
+CATCH-master/data/
+*.csv
+
+# PDF papers
+时间序列/
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Model checkpoints
+checkpoints/
+*.pth
+*.pt
+
+# Results
+results/
+test_results/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Misc
+*.doc
+*.docx
+.DS_Store
