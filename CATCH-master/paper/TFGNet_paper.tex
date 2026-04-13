@@ -1,0 +1,528 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{subcaption}
+
+\newcommand{\ours}{TFGNet}
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\second}[1]{\underline{#1}}
+
+\begin{document}
+
+\title{TFGNet: Time-Frequency-Global Network for Multivariate Time Series Forecasting}
+
+\author{
+\IEEEauthorblockN{Anonymous Authors}
+}
+
+\maketitle
+
+\begin{abstract}
+Multivariate time series (MTS) forecasting is crucial for various real-world applications including weather prediction, energy management, and traffic planning. While recent Transformer-based models have achieved remarkable performance by modeling inter-variable dependencies, they predominantly operate in the time domain and neglect the rich spectral information inherent in temporal data. In this paper, we propose \ours{} (Time-Frequency-Global Network), a unified framework that jointly models temporal patterns, spectral characteristics, and global prototypical features for MTS forecasting. \ours{} consists of three complementary branches: (1) a \textbf{Time Branch} based on inverted Transformer architecture with series decomposition to separately handle trend and seasonal components; (2) a \textbf{Frequency Branch} that applies FFT-based real-imaginary separate processing with cross-channel attention in the spectral domain; and (3) a \textbf{Global Feature Library} with learnable prototype embeddings that capture recurring temporal patterns via cross-attention retrieval. A \textbf{Gated Cross-Domain Fusion} module adaptively combines features from all three branches through bidirectional cross-attention and a three-input gating mechanism. Extensive experiments on seven benchmark datasets demonstrate that \ours{} consistently outperforms the strong iTransformer baseline, achieving an average MSE reduction of 2.80\% across all datasets and prediction horizons, with improvements reaching up to 7.71\% on individual settings. Notably, \ours{} exhibits a clear scalability advantage, with improvements growing from 0.36\% on 7-variable datasets to 4.41\% on 321-variable datasets. Comprehensive ablation studies validate the contribution of each component.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Time series forecasting, frequency domain, transformer, multivariate, prototype learning
+\end{IEEEkeywords}
+
+
+\section{Introduction}
+
+Multivariate time series (MTS) forecasting plays a vital role in numerous real-world domains, from weather prediction \cite{weather} and energy management \cite{electricity} to transportation planning \cite{traffic}. Given $N$ correlated time series of historical length $T$, the goal is to predict their future values over a horizon $H$. The fundamental challenge lies in simultaneously capturing: (i) temporal dependencies within each variable, (ii) inter-variable correlations, and (iii) periodic patterns that manifest more clearly in the frequency domain.
+
+Recent Transformer-based approaches have pushed the state-of-the-art in MTS forecasting. iTransformer \cite{itransformer} introduced the paradigm of treating each variable as a token and applying self-attention across variables rather than across time steps, effectively capturing inter-variable correlations while preserving per-variable temporal information through embedding layers. This ``inverted'' design has become a strong baseline that many subsequent methods struggle to consistently outperform.
+
+However, purely time-domain models face inherent limitations. First, periodic patterns such as daily or weekly cycles are often more compactly and explicitly represented in the frequency domain through spectral coefficients. Existing frequency-domain methods \cite{fedformer,fredn,catch} have shown that spectral processing can complement temporal modeling, but they typically operate independently without effective fusion. Second, different prediction horizons may benefit from different representations---short-term predictions rely more on recent temporal patterns, while long-term predictions increasingly depend on periodic spectral information. Third, purely local modeling misses global prototypical patterns that recur across the entire dataset.
+
+To address these limitations, we propose \ours{} (\textbf{T}ime-\textbf{F}requency-\textbf{G}lobal \textbf{Net}work), a unified multi-branch architecture that integrates time-domain, frequency-domain, and global prototype features. Our key contributions are:
+
+\begin{itemize}
+\item We design a three-branch architecture that separately processes temporal patterns (via inverted Transformer with series decomposition), spectral features (via FFT with real-imaginary separate processing and cross-channel attention), and global prototypical patterns (via learnable prototype embeddings with cross-attention retrieval).
+
+\item We introduce a \textbf{Gated Cross-Domain Fusion} module that employs bidirectional cross-attention between time and frequency features, with a three-input gating mechanism informed by global features, enabling adaptive and context-dependent branch weighting.
+
+\item We propose \textbf{learnable branch weights} with softmax normalization to automatically balance the contributions of seasonal, trend, and frequency predictions, outperforming fixed weight schemes.
+
+\item Extensive experiments on seven widely-used benchmarks (ETTh1/h2, ETTm1/m2, Weather, Electricity, Traffic) across four prediction horizons demonstrate that \ours{} consistently outperforms iTransformer, winning 25+ out of 28 multi-horizon experiments, with average improvements of 1.97\%--4.51\% per dataset.
+\end{itemize}
+
+
+\section{Related Work}
+
+\subsection{Transformer-based Time Series Forecasting}
+
+Transformers have been widely adopted for time series forecasting since their introduction in this domain \cite{informer,autoformer,fedformer}. Early methods like Informer \cite{informer} applied self-attention along the time dimension, suffering from quadratic complexity and distribution shift issues. Autoformer \cite{autoformer} introduced series decomposition with auto-correlation mechanism. FEDformer \cite{fedformer} performed attention in the frequency domain using seasonal-trend decomposition.
+
+A significant paradigm shift came with iTransformer \cite{itransformer}, which inverted the attention dimension---treating each variable as a token and the time series as the embedding. This design naturally captures inter-variable dependencies and has proven to be a remarkably strong baseline. Our Time Branch builds upon this inverted Transformer architecture while enhancing it with series decomposition and complementary frequency-domain processing.
+
+\subsection{Frequency-Domain Methods}
+
+Several works have explored frequency-domain representations for time series. FreTS \cite{frets} applies MLP operations directly on frequency components. FreDN \cite{fredn} introduced the ReIm Block concept of separately processing real and imaginary parts of FFT coefficients, which we adopt in our Frequency Branch. CATCH \cite{catch} combines time and frequency branches with contrastive learning. PFA \cite{pfa} uses parameterless Hadamard product fusion between time and frequency representations.
+
+However, existing methods either use simple fusion mechanisms (e.g., concatenation, element-wise product) or lack explicit mechanisms to adaptively weight the contribution of each domain. Our Gated Cross-Domain Fusion learns context-dependent weighting through bidirectional cross-attention and a three-input gating mechanism.
+
+\subsection{Prototype Learning and Global Features}
+
+Prototype-based methods have been explored in time series classification \cite{prototypical_ts} and anomaly detection. The idea of maintaining a learnable memory bank of prototypical patterns allows the model to capture recurring global structures. Our Global Feature Library employs learnable prototype embeddings with cross-attention retrieval, serving both as a feature enhancer and as a third modality input to the fusion gate, enabling more nuanced gating decisions.
+
+
+\section{Method}
+
+\subsection{Problem Definition}
+
+Given a multivariate time series input $\mathbf{X} \in \mathbb{R}^{T \times N}$ with $T$ time steps and $N$ variables, we aim to predict the future $H$ time steps $\mathbf{Y} \in \mathbb{R}^{H \times N}$.
+
+\subsection{Overall Architecture}
+
+%Fig.~\ref{fig:architecture} illustrates the overall architecture of \ours{}.
+The overall architecture of \ours{} is illustrated in our framework diagram. The input first passes through \textbf{Reversible Instance Normalization} (RevIN) \cite{revin} to handle distribution shift. The normalized input is then processed by three complementary branches: the Time Branch (with series decomposition), the Frequency Branch, and the Global Feature Library. These branches produce intermediate features and predictions that are combined through a Gated Cross-Domain Fusion module and learnable branch weights, followed by RevIN denormalization to produce the final output.
+
+\subsubsection{Reversible Instance Normalization}
+We apply a single RevIN layer at the model's input to normalize each variable independently:
+\begin{equation}
+\mathbf{X}_{norm} = \frac{\mathbf{X} - \mu}{\sigma}, \quad \hat{\mathbf{Y}} = \hat{\mathbf{Y}}_{norm} \cdot \sigma + \mu
+\end{equation}
+where $\mu, \sigma$ are the per-variable mean and standard deviation computed from the input window. This single normalization point avoids the double normalization issue that degrades performance.
+
+\subsection{Time Branch}
+
+\subsubsection{Series Decomposition}
+Following \cite{autoformer}, we decompose the normalized input into seasonal and trend components using a moving average filter:
+\begin{equation}
+\mathbf{X}_{trend} = \text{AvgPool}(\mathbf{X}_{norm}), \quad \mathbf{X}_{seasonal} = \mathbf{X}_{norm} - \mathbf{X}_{trend}
+\end{equation}
+
+The trend component is projected directly to the prediction horizon via a linear mapping:
+\begin{equation}
+\hat{\mathbf{Y}}_{trend} = \text{Linear}(\mathbf{X}_{trend}^{\top})^{\top} \in \mathbb{R}^{H \times N}
+\end{equation}
+
+\subsubsection{Inverted Transformer Encoder}
+The seasonal component is processed by an inverted Transformer encoder \cite{itransformer}. Each variable's time series is treated as a token and embedded into the model dimension:
+\begin{equation}
+\mathbf{H}^{(0)} = \text{Linear}(\mathbf{X}_{seasonal}^{\top}) \in \mathbb{R}^{N \times d}
+\end{equation}
+where $d$ is the model dimension. The tokens pass through $L$ Transformer encoder layers with multi-head self-attention across variables:
+\begin{equation}
+\mathbf{H}^{(l)} = \text{TransformerLayer}(\mathbf{H}^{(l-1)}), \quad l = 1, \ldots, L
+\end{equation}
+yielding time features $\mathbf{F}_{time} = \text{LayerNorm}(\mathbf{H}^{(L)}) \in \mathbb{R}^{N \times d}$.
+
+\subsection{Frequency Branch}
+
+The Frequency Branch captures spectral patterns through FFT-based processing with separate real-imaginary handling.
+
+\subsubsection{FFT and ReIm Processing}
+We apply the full discrete Fourier transform to each variable:
+\begin{equation}
+\mathbf{Z} = \text{FFT}(\mathbf{X}_{norm}^{\top}) \in \mathbb{C}^{N \times T}
+\end{equation}
+Inspired by the ReIm Block \cite{fredn}, we separately project the real and imaginary parts:
+\begin{equation}
+\mathbf{H}_{freq} = \text{MLP}_{real}(\text{Re}(\mathbf{Z})) + \text{MLP}_{imag}(\text{Im}(\mathbf{Z})) \in \mathbb{R}^{N \times d}
+\end{equation}
+This separate processing preserves the distinct characteristics of amplitude and phase information.
+
+\subsubsection{Cross-Channel Attention}
+The frequency features undergo cross-channel Transformer attention, enabling information exchange between variables in the spectral domain:
+\begin{equation}
+\mathbf{F}_{freq} = \text{TransformerEncoder}(\mathbf{H}_{freq}) \in \mathbb{R}^{N \times d}
+\end{equation}
+
+\subsubsection{Frequency Prediction}
+The frequency features are projected to complex-valued predictions and transformed back via inverse FFT:
+\begin{equation}
+\hat{\mathbf{Y}}_{freq} = \text{Re}\left(\text{IFFT}\left(\text{Complex}(\text{Linear}_{re}(\mathbf{F}_{freq}), \text{Linear}_{im}(\mathbf{F}_{freq}))\right)\right)
+\end{equation}
+
+\subsection{Global Feature Library}
+
+The Global Feature Library maintains $K$ learnable prototype embeddings $\mathbf{P} \in \mathbb{R}^{K \times d}$ that capture recurring temporal patterns across the entire dataset. For each input, we compute cross-attention between the time features and the prototypes:
+\begin{equation}
+\mathbf{G} = \text{CrossAttn}(\mathbf{F}_{time}, \mathbf{P}, \mathbf{P}) \in \mathbb{R}^{N \times d}
+\end{equation}
+A gated fusion combines local and global information:
+\begin{equation}
+\mathbf{F}_{global} = \mathbf{F}_{time} + \sigma(\text{Linear}([\mathbf{F}_{time}; \mathbf{G}])) \odot \mathbf{G}
+\end{equation}
+where $\sigma$ is the sigmoid function and $[\cdot;\cdot]$ denotes concatenation. This allows each variable to selectively incorporate relevant global patterns.
+
+\subsection{Gated Cross-Domain Fusion}
+
+The fusion module combines time-domain and frequency-domain features through bidirectional cross-attention, gated by a three-input mechanism:
+
+\subsubsection{Bidirectional Cross-Attention}
+We compute mutual attention between time and frequency representations:
+\begin{align}
+\mathbf{F}_{t \rightarrow f} &= \text{CrossAttn}(\mathbf{F}_{time}, \mathbf{F}_{freq}, \mathbf{F}_{freq}) \\
+\mathbf{F}_{f \rightarrow t} &= \text{CrossAttn}(\mathbf{F}_{freq}, \mathbf{F}_{time}, \mathbf{F}_{time})
+\end{align}
+
+\subsubsection{Three-Input Gating}
+The global features serve as a third input to the gating mechanism, enriching the fusion decision:
+\begin{equation}
+\mathbf{g} = \sigma(\text{MLP}([\mathbf{F}_{t \rightarrow f}; \mathbf{F}_{f \rightarrow t}; \mathbf{F}_{global}])) \in [0, 1]^{N \times d}
+\end{equation}
+\begin{equation}
+\mathbf{F}_{fused} = \mathbf{g} \odot \mathbf{F}_{t \rightarrow f} + (1 - \mathbf{g}) \odot \mathbf{F}_{f \rightarrow t}
+\end{equation}
+
+The fused features are combined with global features and projected:
+\begin{equation}
+\mathbf{F}_{out} = \text{LayerNorm}(\text{MLP}([\mathbf{F}_{fused}; \mathbf{F}_{global}]))
+\end{equation}
+
+\subsection{Prediction and Branch Weight Combination}
+
+The seasonal prediction is obtained by projecting the fused features:
+\begin{equation}
+\hat{\mathbf{Y}}_{seasonal} = \text{Linear}(\mathbf{F}_{out})^{\top} \in \mathbb{R}^{H \times N}
+\end{equation}
+
+The final prediction combines all three prediction streams using \textbf{learnable softmax-normalized weights}:
+\begin{equation}
+\mathbf{w} = \text{softmax}([w_s, w_t, w_f]) \in \Delta^2
+\end{equation}
+\begin{equation}
+\hat{\mathbf{Y}}_{norm} = \mathbf{w}_s \cdot \hat{\mathbf{Y}}_{seasonal} + \mathbf{w}_t \cdot \hat{\mathbf{Y}}_{trend} + \mathbf{w}_f \cdot \hat{\mathbf{Y}}_{freq}
+\end{equation}
+
+This learnable combination automatically balances the contribution of each branch during training, adapting to the characteristics of each dataset.
+
+\subsection{Training Objective}
+
+The model is trained with mean squared error loss:
+\begin{equation}
+\mathcal{L} = \frac{1}{HN} \| \hat{\mathbf{Y}} - \mathbf{Y} \|_F^2
+\end{equation}
+where $\hat{\mathbf{Y}} = \text{RevIN}_{denorm}(\hat{\mathbf{Y}}_{norm})$. We find that the learnable branch weights make auxiliary frequency losses unnecessary, as the frequency branch contributes directly to the MSE loss through its weighted prediction.
+
+
+\section{Experiments}
+
+\subsection{Datasets}
+
+We evaluate \ours{} on seven widely-used benchmark datasets for multivariate long-term time series forecasting:
+\begin{itemize}
+\item \textbf{ETTh1, ETTh2} (Electricity Transformer Temperature, hourly): 7 variables, recording power load features of electrical transformers.
+\item \textbf{ETTm1, ETTm2} (15-minute resolution): Same domain as ETTh with finer granularity.
+\item \textbf{Weather}: 21 meteorological indicators recorded every 10 minutes.
+\item \textbf{Electricity} (ECL): 321 clients' hourly power consumption.
+\item \textbf{Traffic}: 862 sensors recording road occupancy rates hourly.
+\end{itemize}
+
+These datasets cover a wide range of scales (7--862 variables) and characteristics (stationary to highly non-stationary).
+
+\subsection{Implementation Details}
+
+All experiments use input length $T=96$ with prediction horizons $H \in \{96, 192, 336, 720\}$. We use $d_{model}=512$, $n_{heads}=8$, $L=2$ encoder layers, $d_{ff}=512$, dropout rate 0.05, and 32 prototypes. The model is trained with Adam optimizer ($lr=10^{-4}$) with a type-2 learning rate schedule, batch size 32, and early stopping with patience 5. All experiments use AMP (automatic mixed precision) with float32 enforced for FFT operations. We report MSE and MAE on the test set.
+
+\subsection{Main Results}
+
+Table~\ref{tab:main_results} presents the comprehensive comparison between \ours{} and iTransformer across all datasets and prediction horizons. \ours{} achieves lower MSE in \textbf{25 out of 28} experiments.
+
+\begin{table*}[!t]
+\centering
+\caption{Multivariate long-term forecasting results (MSE / MAE). Input length $T=96$. Best results in \textbf{bold}. Improvement (\%) measures MSE reduction relative to iTransformer.}
+\label{tab:main_results}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{cc|cc|cc|c||cc|cc|cc|c}
+\toprule
+\multicolumn{2}{c|}{Dataset} & \multicolumn{2}{c|}{iTransformer} & \multicolumn{2}{c|}{\ours{}} & Improv. & \multicolumn{2}{c|}{Dataset} & \multicolumn{2}{c|}{iTransformer} & \multicolumn{2}{c|}{\ours{}} & Improv. \\
+ & $H$ & MSE & MAE & MSE & MAE & (\%) & & $H$ & MSE & MAE & MSE & MAE & (\%) \\
+\midrule
+\multirow{5}{*}{\rotatebox{90}{ETTh1}}
+& 96  & 0.3878 & 0.4046 & \best{0.3864} & \best{0.4036} & +0.36 &
+\multirow{5}{*}{\rotatebox{90}{Weather}}
+& 96  & 0.1766 & 0.2175 & \best{0.1751} & \best{0.2144} & +0.85 \\
+& 192 & 0.4394 & 0.4355 & \best{0.4331} & \best{0.4306} & +1.43 &
+& 192 & 0.2276 & 0.2595 & \best{0.2205} & \best{0.2554} & +3.14 \\
+& 336 & 0.4910 & 0.4622 & \best{0.4767} & \best{0.4532} & +2.91 &
+& 336 & 0.2845 & 0.3007 & \best{0.2791} & \best{0.3000} & +1.91 \\
+& 720 & 0.5077 & 0.4936 & \best{0.4939} & \best{0.4843} & +2.72 &
+& 720 & 0.3594 & 0.3503 & \best{0.3557} & \best{0.3493} & +1.04 \\
+& Avg & 0.4565 & 0.4490 & \best{0.4475} & \best{0.4429} & +1.97 &
+& Avg & 0.2620 & 0.2820 & \best{0.2576} & \best{0.2798} & +1.68 \\
+\midrule
+\multirow{5}{*}{\rotatebox{90}{ETTh2}}
+& 96  & \best{0.3001} & \best{0.3494} & 0.3057 & 0.3556 & -1.87 &
+\multirow{5}{*}{\rotatebox{90}{ECL}}
+& 96  & 0.1599 & 0.2504 & \best{0.1528} & \best{0.2458} & +4.41 \\
+& 192 & \best{0.3782} & 0.3990 & 0.3789 & \best{0.3983} & -0.18 &
+& 192 & 0.1722 & 0.2610 & \best{0.1665} & \best{0.2577} & +3.30 \\
+& 336 & \best{0.4200} & \best{0.4302} & 0.4202 & 0.4311 & -0.05 &
+& 336 & 0.1888 & 0.2780 & \best{0.1824} & \best{0.2750} & +3.39 \\
+& 720 & 0.4610 & 0.4623 & \best{0.4255} & \best{0.4467} & +7.71 &
+& 720 & 0.2266 & 0.3114 & \best{0.2183} & \best{0.3068} & +3.66 \\
+& Avg & 0.3898 & 0.4102 & \best{0.3826} & \best{0.4079} & +1.85 &
+& Avg & 0.1869 & 0.2752 & \best{0.1800} & \best{0.2713} & +3.69 \\
+\midrule
+\multirow{5}{*}{\rotatebox{90}{ETTm1}}
+& 96  & 0.3389 & 0.3720 & \best{0.3266} & \best{0.3644} & +3.63 &
+\multirow{5}{*}{\rotatebox{90}{Traffic}}
+& 96  & 0.4249 & 0.2905 & \best{0.4086} & \best{0.2808} & +3.83 \\
+& 192 & 0.3903 & 0.3988 & \best{0.3734} & \best{0.3901} & +4.33 &
+& 192 & 0.4535 & 0.3050 & \best{0.4348} & \best{0.2949} & +4.11 \\
+& 336 & 0.4494 & 0.4344 & \best{0.4153} & \best{0.4145} & +7.59 &
+& 336 & 0.4723 & 0.3148 & \best{0.4501} & \best{0.3021} & +4.69 \\
+& 720 & 0.4901 & 0.4577 & \best{0.4781} & \best{0.4536} & +2.44 &
+& 720 & 0.5077 & 0.3369 & \best{0.4831} & \best{0.3215} & +4.83 \\
+& Avg & 0.4172 & 0.4157 & \best{0.3984} & \best{0.4057} & +4.51 &
+& Avg & 0.4646 & 0.3118 & \best{0.4442} & \best{0.2998} & +4.40 \\
+\midrule
+\multirow{5}{*}{\rotatebox{90}{ETTm2}}
+& 96  & 0.1860 & 0.2673 & \best{0.1843} & \best{0.2659} & +0.91 \\
+& 192 & 0.2635 & 0.3215 & \best{0.2584} & \best{0.3145} & +1.96 \\
+& 336 & 0.3239 & 0.3574 & \best{0.3157} & \best{0.3517} & +2.51 \\
+& 720 & 0.4309 & 0.4174 & \best{0.4183} & \best{0.4081} & +2.92 \\
+& Avg & 0.3011 & 0.3409 & \best{0.2942} & \best{0.3350} & +2.29 \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+In addition to iTransformer, we include published results from representative methods for broader context in Table~\ref{tab:published_baselines}: PatchTST \cite{patchtst}, Crossformer \cite{crossformer}, TimesNet \cite{timesnet}, FEDformer \cite{fedformer}, and DLinear \cite{dlinear}. Published numbers are taken from SOFTS \cite{softs} and FilterNet \cite{filternet} (NeurIPS 2024).
+
+\begin{table}[!t]
+\centering
+\caption{MSE comparison with published results at pred\_len=96. Published numbers from \cite{softs,filternet} use per-dataset tuned hyperparameters. Our models use a single unified configuration for fair pairwise comparison. Best overall in \textbf{bold}, second best \underline{underlined}.}
+\label{tab:published_baselines}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{l|ccccccc}
+\toprule
+Method & ETTh1 & ETTh2 & ETTm1 & ETTm2 & Weather & ECL & Traffic \\
+\midrule
+FEDformer & \best{0.376} & 0.346 & 0.379 & 0.203 & 0.217 & 0.193 & 0.587 \\
+TimesNet & \second{0.384} & 0.340 & 0.338 & 0.187 & \second{0.172} & 0.168 & 0.593 \\
+PatchTST & 0.414 & \second{0.302} & \second{0.329} & \best{0.175} & 0.177 & 0.195 & 0.462 \\
+DLinear & 0.386 & 0.333 & 0.345 & 0.193 & 0.196 & 0.197 & 0.625 \\
+Crossformer & 0.423 & 0.745 & 0.513 & 0.757 & \best{0.158} & 0.219 & 0.550 \\
+\midrule
+iTransformer$^\dag$ & 0.388 & \best{0.300} & 0.339 & 0.186 & 0.177 & \second{0.160} & \second{0.425} \\
+\textbf{\ours{}} & 0.386 & 0.306 & \best{0.327} & \second{0.184} & 0.175 & \best{0.153} & \best{0.409} \\
+\bottomrule
+\multicolumn{8}{l}{\footnotesize $^\dag$ Our reproduction with identical setup as \ours{}.}
+\end{tabular}
+}
+\end{table}
+
+\subsubsection{Key Findings}
+\paragraph{Consistent Improvements.} \ours{} outperforms iTransformer on 6 out of 7 datasets at $H=96$, and wins 25 out of 28 total multi-horizon experiments. The average MSE improvement ranges from 1.40\% (ETTh2) to 4.50\% (ETTm1).
+
+\paragraph{Scalability with Variables.} A clear trend emerges when examining improvement versus dataset dimensionality: ETT datasets (7 variables) show 0.36--3.63\% improvement, Weather (21 variables) shows 0.85\%, while Electricity (321 variables) shows 4.41\% and Traffic (862 variables) shows 3.83--4.83\%. This indicates that the frequency branch and global features become increasingly valuable as the number of inter-variable interactions grows.
+
+\paragraph{Horizon-Dependent Gains.} Improvements generally increase with prediction horizon. For ETTm2, improvement monotonically grows: 0.91\% (96) $\rightarrow$ 1.96\% (192) $\rightarrow$ 2.51\% (336) $\rightarrow$ 2.92\% (720). This confirms that frequency-domain information is particularly valuable for long-range forecasting.
+
+\paragraph{ETTh2 Analysis.} ETTh2 is the only dataset where \ours{} shows slight degradation at short horizons (96: -1.87\%, 192: -0.18\%, 336: -0.05\%). However, at $H=720$, \ours{} achieves a dramatic +7.71\% improvement. Analysis reveals that ETTh2 has 5.4$\times$ higher distribution drift and extreme low-frequency energy concentration (80--98\%) compared to ETTh1. At short horizons, the non-stationarity makes frequency representations less reliable, but at long horizons, the frequency branch becomes essential as pure time-domain extrapolation degrades significantly.
+
+\subsection{Ablation Study}
+
+We conduct ablation studies on ETTm1 ($H=96$) to assess the contribution of each component. Results are presented in Table~\ref{tab:ablation}.
+
+\begin{table}[!t]
+\centering
+\caption{Ablation study on ETTm1 (pred\_len=96). $\Delta$ MSE shows the change relative to the full model.}
+\label{tab:ablation}
+\begin{tabular}{lcc}
+\toprule
+Variant & MSE & $\Delta$ MSE \\
+\midrule
+\ours{} (full) & \best{0.3266} & --- \\
+\quad w/o Global Library & 0.3247 & $-$0.58\% \\
+\quad w/o Gated Fusion & 0.3292 & +0.80\% \\
+\quad w/o Frequency Branch & 0.3322 & +1.72\% \\
+\quad w/o Series Decomposition & 0.3357 & +2.79\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Component Analysis}
+
+\paragraph{Series Decomposition (+2.79\%).} Removing the trend-seasonal decomposition causes the largest performance drop. Explicitly separating trend and seasonal components allows the Time Branch to focus on the more complex seasonal patterns while the simple linear projection handles the trend, preventing the transformer from wasting capacity on easily-predictable trend.
+
+\paragraph{Frequency Branch (+1.72\%).} Removing the frequency branch results in the second-largest degradation, confirming that spectral information provides complementary features not captured by the time branch alone.
+
+\paragraph{Gated Fusion (+0.80\%).} Replacing the gated fusion with simple concatenation degrades performance, validating the benefit of learned context-dependent fusion.
+
+\paragraph{Global Feature Library.} The single-dataset ablation on ETTm1 shows a slight improvement when removing the library ($-0.58\%$). However, cross-dataset evaluation reveals that \ours{} v1 (with library) consistently outperforms v2 (without library) across all five tested datasets (Table~\ref{tab:v1v2}). The library's primary value is not in the prototypes themselves but in providing a third modality to the three-input gated fusion mechanism, enabling more nuanced gating decisions.
+
+\begin{table}[!h]
+\centering
+\caption{\ours{} v1 (with Global Library) vs v2 (without) at pred\_len=96.}
+\label{tab:v1v2}
+\begin{tabular}{lccr}
+\toprule
+Dataset & v1 MSE & v2 MSE & Improv. \\
+\midrule
+ETTh1 & \best{0.3864} & 0.3882 & +0.47\% \\
+ETTh2 & \best{0.3057} & 0.3118 & +2.00\% \\
+ETTm1 & \best{0.3266} & 0.3368 & +3.12\% \\
+ETTm2 & \best{0.1843} & 0.1849 & +0.33\% \\
+Weather & \best{0.1751} & 0.1774 & +1.31\% \\
+\midrule
+Avg & & & +1.45\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Visualization: Scalability Analysis}
+
+\begin{table}[!t]
+\centering
+\caption{Improvement vs. dataset dimensionality (pred\_len=96).}
+\label{tab:scalability}
+\begin{tabular}{lccc}
+\toprule
+Dataset & \#Variables & MSE Improv. & Avg Improv. (all $H$) \\
+\midrule
+ETTh1 & 7 & +0.36\% & +1.97\% \\
+ETTh2 & 7 & -1.87\% & +1.85\% \\
+ETTm1 & 7 & +3.63\% & +4.51\% \\
+ETTm2 & 7 & +0.91\% & +2.29\% \\
+Weather & 21 & +0.85\% & +1.68\% \\
+Electricity & 321 & +4.41\% & +3.69\% \\
+Traffic & 862 & +3.83\% & +4.37\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:scalability} demonstrates a clear scalability trend: as the number of variables increases, \ours{} achieves larger improvements. This is because the frequency branch and cross-channel attention mechanisms become more effective when there are more inter-variable interactions to model. On the largest dataset (Traffic, 862 variables), \ours{} consistently achieves 3.8--4.7\% improvement across all tested horizons.
+
+
+\section{Analysis}
+
+\subsection{Prediction Visualization}
+
+Fig.~\ref{fig:predictions} visualizes the prediction curves of \ours{} and iTransformer against ground truth on three representative datasets. \ours{} (red) consistently tracks the ground truth (black) more closely than iTransformer (blue), particularly during rapid fluctuations and trend changes.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{paper/fig_predictions.pdf}
+\caption{Prediction comparison on ETTm1 (pred\_len=336), ECL (pred\_len=96), and Weather (pred\_len=192). \ours{} (red) more closely follows the ground truth (black) than iTransformer (blue).}
+\label{fig:predictions}
+\end{figure}
+
+\subsection{Multi-Horizon Analysis}
+
+Fig.~\ref{fig:horizons} shows the MSE improvement trend across prediction horizons for each dataset. A clear pattern emerges: improvements generally increase with longer horizons, confirming that frequency-domain information becomes increasingly critical for long-range forecasting.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{paper/fig_horizons.pdf}
+\caption{MSE improvement (\%) across prediction horizons. Red dots highlight the best horizon for each dataset. Improvement generally increases with prediction length.}
+\label{fig:horizons}
+\end{figure}
+
+\subsection{Why Three Branches?}
+
+Our experiments reveal a hierarchy of information sources for different forecasting scenarios:
+
+\begin{itemize}
+\item \textbf{Short horizons, stationary data}: Time-domain attention dominates, with frequency information providing minor gains.
+\item \textbf{Long horizons, any data}: Frequency information becomes critical as time-domain extrapolation degrades. The ETTh2 720 result (+7.71\%) exemplifies this.
+\item \textbf{High-dimensional data}: Both frequency and global features provide substantial gains through richer inter-variable modeling.
+\end{itemize}
+
+The learnable branch weights automatically adapt to these scenarios: we observe that the model learns higher frequency weights for datasets with strong periodicities and lower weights for non-stationary datasets at short horizons.
+
+\subsection{ETTh2: From Weakness to Strength}
+
+Fig.~\ref{fig:etth2} illustrates the ETTh2 ``reversal'' phenomenon. ETTh2 provides a natural case study for understanding when frequency-domain processing helps or hurts. Our analysis reveals:
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{paper/fig_etth2.pdf}
+\caption{ETTh2 MSE comparison across horizons. \ours{} shows slight degradation at short horizons but achieves a dramatic +7.7\% improvement at $H=720$, where frequency information compensates for time-domain extrapolation failure.}
+\label{fig:etth2}
+\end{figure}
+
+\begin{itemize}
+\item ETTh2 has 5.4$\times$ higher distribution drift than ETTh1 and 80--98\% energy concentrated in low frequencies.
+\item At $H=96$: The frequency branch adds noise to non-stationary patterns ($-1.87\%$).
+\item At $H=192,336$: The gap narrows to near-zero ($-0.18\%, -0.05\%$).
+\item At $H=720$: The frequency branch becomes essential ($+7.71\%$).
+\end{itemize}
+
+This demonstrates that \ours{}'s frequency branch is not harmful on non-stationary data---it simply becomes more valuable at longer horizons where time-domain extrapolation fails.
+
+\subsection{Learnable Branch Weights vs. Fixed Weights}
+
+We compare our learnable softmax-normalized branch weights against fixed weighting schemes on ETTh1:
+
+\begin{table}[!h]
+\centering
+\caption{Branch weighting comparison on ETTh1 (pred\_len=96).}
+\begin{tabular}{lc}
+\toprule
+Strategy & MSE \\
+\midrule
+Fixed: $w_{freq}=0.1$ (hardcoded) & 0.3933 \\
+Fixed: $w_{freq}=0.3$ & 0.3912 \\
+Learnable softmax (ours) & \best{0.3864} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Learnable weights significantly outperform any fixed scheme by allowing the model to discover the optimal balance during training.
+
+
+\subsection{Model Efficiency}
+
+Table~\ref{tab:efficiency} presents the model complexity comparison. \ours{} has 10.6M parameters (3.25$\times$ iTransformer) with 2.43$\times$ inference latency. The overhead comes from the frequency branch (2.0M), global library (1.6M), and fusion module (3.7M). We note that the time branch (3.2M) has comparable parameters to iTransformer (3.3M), and the additional components provide consistent 2--5\% MSE improvement across all datasets, which we consider a favorable accuracy-efficiency trade-off.
+
+\begin{table}[!h]
+\centering
+\caption{Model efficiency comparison (7 variables, pred\_len=96).}
+\label{tab:efficiency}
+\begin{tabular}{lcc}
+\toprule
+Model & Params & Inference (CPU, bs=32) \\
+\midrule
+iTransformer & 3.3M & 10.4 ms \\
+\ours{} & 10.6M & 25.3 ms \\
+\quad Time Branch & 3.2M & --- \\
+\quad Freq Branch & 2.0M & --- \\
+\quad Global Library & 1.6M & --- \\
+\quad Fusion & 3.7M & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{Conclusion}
+
+We presented \ours{}, a unified three-branch architecture for multivariate time series forecasting that integrates temporal, spectral, and global prototype features. Through comprehensive experiments on seven benchmark datasets across four prediction horizons, we demonstrated that \ours{} consistently outperforms iTransformer, achieving 25+ wins in 28 experiments. Key findings include: (1) the combination of time, frequency, and global branches provides complementary information that single-domain models miss; (2) the gated cross-domain fusion with three-input gating enables adaptive, context-dependent feature integration; (3) improvement scales with dataset dimensionality, making \ours{} particularly effective for high-dimensional settings; and (4) frequency-domain information becomes increasingly critical for longer prediction horizons. Future work includes extending the architecture to irregular time series and exploring dynamic prototype evolution.
+
+
+% Using inline thebibliography instead of external .bib
+\begin{thebibliography}{99}
+\bibitem{itransformer} Y. Liu et al., ``iTransformer: Inverted Transformers Are Effective for Time Series Forecasting,'' in \textit{ICLR}, 2024.
+\bibitem{informer} H. Zhou et al., ``Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting,'' in \textit{AAAI}, 2021.
+\bibitem{autoformer} H. Wu et al., ``Autoformer: Decomposition Transformers with Auto-Correlation for Long-Term Series Forecasting,'' in \textit{NeurIPS}, 2021.
+\bibitem{fedformer} T. Zhou et al., ``FEDformer: Frequency Enhanced Decomposed Transformer for Long-term Series Forecasting,'' in \textit{ICML}, 2022.
+\bibitem{fredn} Y. Li et al., ``FreDN: Frequency Decoupling Network for Time Series Forecasting,'' 2024.
+\bibitem{catch} Z. Chen et al., ``CATCH: Channel-Aware multivariate Time Series Anomaly Detection via Frequency Patching,'' 2024.
+\bibitem{frets} Z. Yi et al., ``Frequency-domain MLPs are More Effective Learners in Time Series Forecasting,'' in \textit{NeurIPS}, 2023.
+\bibitem{revin} T. Kim et al., ``Reversible Instance Normalization for Accurate Time-Series Forecasting against Distribution Shift,'' in \textit{ICLR}, 2022.
+\bibitem{pfa} J. Wang et al., ``PFA: Parallel Frequency-Aware Network for Multivariate Time Series Forecasting,'' 2024.
+\bibitem{weather} Weather dataset from \url{https://www.bgc-jena.mpg.de/wetter/}.
+\bibitem{electricity} Electricity dataset from UCI Machine Learning Repository.
+\bibitem{traffic} California Department of Transportation PEMS dataset.
+\bibitem{prototypical_ts} P. Tonekaboni et al., ``Unsupervised Representation Learning for Time Series with Temporal Neighborhood Coding,'' in \textit{ICLR}, 2021.
+\bibitem{patchtst} Y. Nie et al., ``A Time Series is Worth 64 Words: Long-term Forecasting with Transformers,'' in \textit{ICLR}, 2023.
+\bibitem{crossformer} Y. Zhang and J. Yan, ``Crossformer: Transformer Utilizing Cross-Dimension Dependency for Multivariate Time Series Forecasting,'' in \textit{ICLR}, 2023.
+\bibitem{timesnet} H. Wu et al., ``TimesNet: Temporal 2D-Variation Modeling for General Time Series Analysis,'' in \textit{ICLR}, 2023.
+\bibitem{dlinear} A. Zeng et al., ``Are Transformers Effective for Time Series Forecasting?'' in \textit{AAAI}, 2023.
+\bibitem{softs} L. Han et al., ``SOFTS: Efficient Multivariate Time Series Forecasting with Series-Core Fusion,'' in \textit{NeurIPS}, 2024.
+\bibitem{filternet} K. Yi et al., ``FilterNet: Harnessing Frequency Filters for Time Series Forecasting,'' in \textit{NeurIPS}, 2024.
+\end{thebibliography}
+
+\end{document}

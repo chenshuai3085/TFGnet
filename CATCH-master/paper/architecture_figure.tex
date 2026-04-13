@@ -1,0 +1,114 @@
+% Standalone architecture figure for TFGNet
+% Compile with: pdflatex architecture_figure.tex
+\documentclass[border=10pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc, decorations.pathreplacing}
+
+\definecolor{timebranch}{RGB}{52, 152, 219}    % Blue
+\definecolor{freqbranch}{RGB}{231, 76, 60}     % Red
+\definecolor{globalbranch}{RGB}{46, 204, 113}   % Green
+\definecolor{fusioncolor}{RGB}{155, 89, 182}    % Purple
+\definecolor{inputcolor}{RGB}{241, 196, 15}     % Yellow
+\definecolor{outputcolor}{RGB}{230, 126, 34}    % Orange
+
+\tikzset{
+    block/.style={rectangle, draw, rounded corners, minimum height=1.2cm, minimum width=2.5cm, text centered, font=\small},
+    smallblock/.style={rectangle, draw, rounded corners, minimum height=0.8cm, minimum width=2cm, text centered, font=\footnotesize},
+    arrow/.style={-{Stealth[length=3mm]}, thick},
+    dasharrow/.style={-{Stealth[length=3mm]}, thick, dashed},
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=1.5cm]
+
+% Input
+\node[block, fill=inputcolor!30] (input) {Input $\mathbf{X} \in \mathbb{R}^{T \times N}$};
+
+% RevIN
+\node[block, fill=inputcolor!15, below=0.8cm of input] (revin) {RevIN Normalize};
+
+% Series Decomposition
+\node[block, fill=gray!15, below=0.8cm of revin] (decomp) {Series Decomposition};
+
+% Three branches
+\node[block, fill=timebranch!20, below left=1.5cm and 3.5cm of decomp] (timebranch) {
+    \begin{tabular}{c}
+    \textbf{Time Branch} \\
+    iTransformer Encoder \\
+    (on seasonal)
+    \end{tabular}
+};
+
+\node[block, fill=freqbranch!20, below=1.5cm of decomp] (freqbranch) {
+    \begin{tabular}{c}
+    \textbf{Frequency Branch} \\
+    FFT $\rightarrow$ ReIm Block \\
+    $\rightarrow$ Channel Attn $\rightarrow$ IFFT
+    \end{tabular}
+};
+
+\node[smallblock, fill=timebranch!10, left=0.3cm of timebranch] (trendproj) {
+    \begin{tabular}{c}
+    Trend \\
+    Linear
+    \end{tabular}
+};
+
+% Global Feature Library
+\node[block, fill=globalbranch!20, below=1.2cm of timebranch] (global) {
+    \begin{tabular}{c}
+    \textbf{Global Feature Library} \\
+    $K$ Learnable Prototypes \\
+    + Cross-Attention
+    \end{tabular}
+};
+
+% Gated Fusion
+\node[block, fill=fusioncolor!20, below=1.2cm of freqbranch, minimum width=6cm] (fusion) {
+    \begin{tabular}{c}
+    \textbf{Gated Cross-Domain Fusion} \\
+    Bidirectional Cross-Attention + 3-Input Gate
+    \end{tabular}
+};
+
+% Output projection
+\node[block, fill=fusioncolor!10, below=1cm of fusion] (outproj) {Output Projection + Learnable Branch Weights};
+
+% RevIN denorm
+\node[block, fill=inputcolor!15, below=0.8cm of outproj] (denorm) {RevIN Denormalize};
+
+% Output
+\node[block, fill=outputcolor!30, below=0.8cm of denorm] (output) {Prediction $\hat{\mathbf{Y}} \in \mathbb{R}^{H \times N}$};
+
+% Arrows
+\draw[arrow] (input) -- (revin);
+\draw[arrow] (revin) -- (decomp);
+
+% Decomp to branches
+\draw[arrow] (decomp) -| node[above, pos=0.3, font=\footnotesize] {seasonal} (timebranch);
+\draw[arrow] (decomp) -| node[above, pos=0.3, font=\footnotesize] {trend} (trendproj);
+\draw[arrow] (decomp) -- node[right, font=\footnotesize] {full input} (freqbranch);
+
+% Time branch to global
+\draw[arrow] (timebranch) -- (global);
+
+% To fusion
+\draw[arrow] (global) -- node[left, font=\footnotesize] {$\mathbf{F}_{global}$} (fusion);
+\draw[arrow] (timebranch.south) -- ++(0,-0.3) -| node[above, pos=0.3, font=\footnotesize] {$\mathbf{F}_{time}$} (fusion.north west);
+\draw[arrow] (freqbranch) -- node[right, font=\footnotesize] {$\mathbf{F}_{freq}$} (fusion);
+
+% Fusion to output
+\draw[arrow] (fusion) -- (outproj);
+\draw[arrow] (trendproj) |- (outproj);
+\draw[arrow] (freqbranch.east) -- ++(2.5,0) |- node[right, pos=0.3, font=\footnotesize] {$\hat{\mathbf{Y}}_{freq}$} (outproj.east);
+
+% Output
+\draw[arrow] (outproj) -- (denorm);
+\draw[arrow] (denorm) -- (output);
+
+% Branch labels
+\node[right=0.2cm of timebranch, font=\footnotesize, timebranch] {$\mathbf{F}_{time} \in \mathbb{R}^{N \times d}$};
+\node[right=0.2cm of freqbranch, font=\footnotesize, freqbranch] {$\mathbf{F}_{freq} \in \mathbb{R}^{N \times d}$};
+
+\end{tikzpicture}
+\end{document}

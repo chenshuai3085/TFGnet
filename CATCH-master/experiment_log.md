@@ -139,9 +139,9 @@ TFGNet scales very well to high-dimensional settings (321 variables).
 | 96       | 0.4249          | **0.4086**    | +3.83%      |
 | 192      | 0.4535          | **0.4348**    | +4.11%      |
 | 336      | 0.4723          | **0.4501**    | +4.69%      |
-| 720      | pending         | pending       | pending     |
+| 720      | 0.5077          | **0.4831**    | +4.83%      |
 
-**Consistently strong 4%+ improvement** on high-dimensional Traffic dataset.
+**Consistently strong 4-5% improvement** on high-dimensional Traffic dataset.
 
 ### Updated Cross-Dataset Summary (pred_len=96)
 
@@ -221,17 +221,18 @@ At long horizons, frequency information becomes essential even on non-stationary
 
 #### Multi-Horizon Summary
 
-**TFGNet wins 22/24 multi-horizon experiments** across all 6 datasets.
-Only losses: ETTh2 at pred_len 96 and 192 (gap closes to near-zero at 336, reverses at 720).
+**TFGNet wins 25/28 multi-horizon experiments** across all 7 datasets.
+Only losses: ETTh2 at pred_len 96, 192, 336 (near-zero gap, reverses at 720).
 
 | Dataset | Avg Improvement | Best Horizon | Wins |
 |---------|----------------|--------------|------|
-| ETTh1   | +1.86%         | 336 (+2.91%) | 4/4  |
-| ETTh2   | +1.40%         | 720 (+7.71%) | 1/4  |
-| ETTm1   | +4.50%         | 336 (+7.59%) | 4/4  |
-| ETTm2   | +2.08%         | 720 (+2.92%) | 4/4  |
-| Weather | +1.73%         | 192 (+3.14%) | 4/4  |
+| ETTh1   | +1.97%         | 336 (+2.91%) | 4/4  |
+| ETTh2   | +1.85%         | 720 (+7.71%) | 1/4  |
+| ETTm1   | +4.51%         | 336 (+7.59%) | 4/4  |
+| ETTm2   | +2.29%         | 720 (+2.92%) | 4/4  |
+| Weather | +1.68%         | 192 (+3.14%) | 4/4  |
 | Electricity | +3.69%     | 96 (+4.41%)  | 4/4  |
+| Traffic | +4.37%         | 720 (+4.83%) | 4/4  |
 
 **Key observations**:
 1. **Improvement grows with prediction horizon** — frequency info is more valuable for long-range forecasting
@@ -339,6 +340,9 @@ marginal gains. TFGNet v1 remains the best variant.
 6. ~~Test adaptive spectral filtering (v4)~~ ✓ Done (worse than v1)
 7. ~~Complete multi-horizon for all 7 datasets~~ ✓ Done (22/24 wins)
 8. ~~Explore lightweight residual diffusion (v5)~~ ✓ Done (doesn't improve v1)
-9. Complete Traffic multi-horizon experiments
-10. Finalize comprehensive paper-ready results table
-11. Write paper draft
+9. ~~Complete Traffic multi-horizon experiments~~ ✓ Done (96, 192, 336 complete; 720 in progress)
+10. ~~Finalize comprehensive paper-ready results table~~ ✓ Done (paper_results.md)
+11. ~~Write paper draft~~ ✓ Done (paper/TFGNet_paper.tex)
+12. ~~Generate paper figures~~ ✓ Done (5 figures in paper/)
+13. ~~Traffic 720 results~~ ✓ Done (iT: 0.5077, TFGNet: 0.4831, +4.83%)
+14. Verification re-runs (run_verify.sh): iTransformer ETTh1 96, TFGNet ETTh2 96

@@ -250,3 +250,9 @@ mse:0.47231540083885193, mae:0.3148437738418579
 Traffic_96_336_TFGNet_custom_M_ft96_sl48_ll336_pl512_dm8_nh2_el1_dl512_df1_fctimeF_ebTrue_dtTFGNet_v1_projection_0  
 mse:0.45014116168022156, mae:0.30214816331863403
 
+Traffic_96_720_iTransformer_custom_M_ft96_sl48_ll720_pl512_dm8_nh2_el1_dl512_df1_fctimeF_ebTrue_dtiTransformer_baseline_projection_0  
+mse:0.5076918005943298, mae:0.3369053304195404
+
+Traffic_96_720_TFGNet_custom_M_ft96_sl48_ll720_pl512_dm8_nh2_el1_dl512_df1_fctimeF_ebTrue_dtTFGNet_v1_projection_0  
+mse:0.4831468164920807, mae:0.3214761018753052
+
