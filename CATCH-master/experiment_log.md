@@ -100,9 +100,69 @@
 6. **Frequency auxiliary loss** not needed when the freq branch has its own prediction head contributing to MSE via branch weights
 7. **3-input gated fusion** (time, freq, global) > 2-input (time, freq) even when global prototypes don't clearly help individually
 
+## Extended Experiment Results
+
+### ETTh1 Full Multi-horizon (96 → 720)
+
+| Pred Len | iTransformer MSE | TFGNet v1 MSE | Improvement |
+|----------|-----------------|---------------|-------------|
+| 96       | 0.3878          | **0.3864**    | +0.36%      |
+| 192      | 0.4394          | **0.4331**    | +1.43%      |
+| 336      | 0.4910          | **0.4767**    | +2.91%      |
+| 720      | 0.5077          | **0.4939**    | +2.72%      |
+
+**TFGNet wins all 4 horizons.** Improvement peaks at 336 (2.91%) and stays strong at 720 (2.72%).
+
+### Electricity Dataset (321 variables, scalability test)
+
+| Model | MSE | MAE |
+|-------|-----|-----|
+| iTransformer | 0.1599 | 0.2504 |
+| **TFGNet** | **0.1528** | **0.2458** |
+
+**Improvement: +4.41% MSE, +1.84% MAE** — largest improvement across all datasets!
+TFGNet scales very well to high-dimensional settings (321 variables).
+
+### Updated Cross-Dataset Summary (pred_len=96)
+
+| Dataset | # Vars | iTransformer MSE | TFGNet v1 MSE | Improvement |
+|---------|--------|-----------------|---------------|-------------|
+| ETTh1   | 7      | 0.3878          | **0.3864**    | +0.36%      |
+| ETTh2   | 7      | **0.3001**      | 0.3057        | -1.87%      |
+| ETTm1   | 7      | 0.3389          | **0.3266**    | +3.63%      |
+| ETTm2   | 7      | 0.1860          | **0.1843**    | +0.91%      |
+| Weather | 21     | 0.1766          | **0.1751**    | +0.85%      |
+| Electricity | 321 | 0.1599         | **0.1528**    | +4.41%      |
+
+**TFGNet v1 wins 5/6 datasets** (loses only on ETTh2).
+
+## ETTh2 Failure Analysis
+
+### Root Cause: ETTh2 is fundamentally different from other datasets
+
+| Property | ETTh1 | ETTh2 |
+|----------|-------|-------|
+| Distribution drift (1st half vs 2nd half) | 0.26 | **1.40** (5.4x higher) |
+| Max per-variable drift | 0.45 | **8.17** (18x higher) |
+| Low-freq energy (< 1/96 cycles/h) | 20-96% | **80-98%** |
+| Cross-variable correlation | 0.22 | **0.32** |
+| Dominant periodicities | Mixed | Strong 24h + 12h |
+
+**Key insight**: ETTh2 is:
+1. **Extremely non-stationary** — distribution shifts dramatically between train and test
+2. **Already low-frequency dominated** — the frequency branch adds noise, not complementary information
+3. **Highly correlated** — iTransformer's attention already captures most cross-variable patterns
+
+The frequency branch hurts on ETTh2 because FFT on a heavily non-stationary, low-freq-dominated signal produces unreliable frequency representations that don't generalize from train to test.
+
+**Potential fix**: Adaptive frequency gating that can learn to suppress the frequency branch when it's not helpful (dataset-level or instance-level).
+
 ## Next Steps
-1. Test on Electricity dataset (321 variables) to assess scalability
-2. Test pred_len=720 for longest horizon
-3. Investigate why ETTh2 underperforms - distribution analysis
-4. Consider adding channel-adaptive mechanisms for datasets with many variables
-5. Try deeper frequency branch (currently using e_layers-1)
+1. ~~Test on Electricity dataset (321 variables) to assess scalability~~ ✓ Done (+4.41%)
+2. ~~Test pred_len=720 for longest horizon~~ ✓ Done (+2.72%)
+3. ~~Investigate why ETTh2 underperforms~~ ✓ Done (non-stationarity + low-freq dominance)
+4. Explore adaptive frequency gating / instance-level branch weighting
+5. Test on Traffic dataset (862 variables) for even larger scalability test
+6. Explore normalizing flows or diffusion models for distribution modeling
+7. Consider channel-adaptive mechanisms for datasets with many variables
+8. Write paper draft with current TFGNet v1 results
