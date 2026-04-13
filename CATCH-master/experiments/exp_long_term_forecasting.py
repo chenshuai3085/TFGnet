@@ -129,7 +129,13 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 # ------ 修改这部分：处理模型的输出 ------
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
-                        outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
+                        # For TFGNet_v5: pass target for diffusion training
+                        if self.args.model == 'TFGNet_v5':
+                            f_dim = -1 if self.args.features == 'MS' else 0
+                            target_for_model = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
+                            outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark, target=target_for_model)
+                        else:
+                            outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
                         if self.args.model in ['CATCH', 'DualBranch'] or self.args.model.startswith('TFGNet'):
                             outputs, complex_z, dcloss = outputs
                             f_dim = -1 if self.args.features == 'MS' else 0
@@ -159,7 +165,13 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                         train_loss.append(loss.item())
                 else:
-                    outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
+                    # For TFGNet_v5: pass target for diffusion training
+                    if self.args.model == 'TFGNet_v5':
+                        f_dim = -1 if self.args.features == 'MS' else 0
+                        target_for_model = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
+                        outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark, target=target_for_model)
+                    else:
+                        outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
                     if self.args.model in ['CATCH', 'DualBranch'] or self.args.model.startswith('TFGNet'):
                         outputs, complex_z, dcloss = outputs
                         f_dim = -1 if self.args.features == 'MS' else 0
@@ -228,6 +240,11 @@ class Exp_Long_Term_Forecast(Exp_Basic):
         if test:
             print('loading model')
             self.model.load_state_dict(torch.load(os.path.join('./checkpoints/' + setting, 'checkpoint.pth'), map_location=self.device))
+
+        # Enable diffusion correction for TFGNet_v5 during testing
+        if self.args.model == 'TFGNet_v5':
+            base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
+            base_model.apply_diffusion = True
 
         preds = []
         trues = []

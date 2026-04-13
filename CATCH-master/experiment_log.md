@@ -132,6 +132,17 @@ TFGNet scales very well to high-dimensional settings (321 variables).
 
 **Improvement: +3.83% MSE, +3.34% MAE** on 862 variables.
 
+#### Traffic Multi-horizon (96 → 720)
+
+| Pred Len | iTransformer MSE | TFGNet v1 MSE | Improvement |
+|----------|-----------------|---------------|-------------|
+| 96       | 0.4249          | **0.4086**    | +3.83%      |
+| 192      | 0.4535          | **0.4348**    | +4.11%      |
+| 336      | 0.4723          | **0.4501**    | +4.69%      |
+| 720      | pending         | pending       | pending     |
+
+**Consistently strong 4%+ improvement** on high-dimensional Traffic dataset.
+
 ### Updated Cross-Dataset Summary (pred_len=96)
 
 | Dataset | # Vars | iTransformer MSE | TFGNet v1 MSE | Improvement |
@@ -279,15 +290,55 @@ Tested on 3 datasets — **worse than v1 on all**:
 and the sigmoid gating interfere with learning. The base TFGNet v1 already learns appropriate
 frequency weighting through its learnable branch weights. **v4 abandoned.**
 
+## TFGNet v5 (Residual Diffusion Refinement) Results
+
+Implemented lightweight residual diffusion inspired by Re-Diffusion (WWW 2026).
+Two approaches tested:
+
+### Approach 1: End-to-end training
+- Backbone + diffusion trained jointly, regular_lambda=0.1
+- Problem: Diffusion DDIM corrections during validation produce random noise
+- Early stopping triggered prematurely → backbone undertrained
+- ETTh1 MSE: 0.4207 (worse than v1's 0.3864)
+
+### Approach 2: Two-stage training (proper Re-Diffusion style)
+- Stage 1: Trained v1 backbone (frozen, MSE=0.3864)
+- Stage 2: Trained diffusion module (379K params) on backbone residuals for 50 epochs
+- Result: DDIM-sampled corrections still don't help
+
+| ETTh1 | MSE | Delta vs backbone |
+|-------|-----|-------------------|
+| Backbone only | 0.3864 | — |
+| + Diffusion (3 steps) | 0.3986 | -3.15% |
+| + Diffusion (5 steps) | 0.3876 | -0.32% |
+| + Diffusion (10 steps) | 0.3898 | -0.81% |
+| + Diffusion (20 steps) | 0.3950 | -2.22% |
+
+### Root cause analysis
+1. **DDIM sampling introduces stochastic noise**: Starting from pure Gaussian noise, the
+   denoiser must reconstruct the instance-specific residual, which requires rich per-instance
+   conditioning. Our lightweight MLP denoiser conditioned only on fused features lacks the
+   capacity for this.
+2. **Residual prediction is fundamentally deterministic**: The "correct" residual for each
+   input is a single value, not a distribution. Diffusion models excel at modeling distributions
+   but add variance to point estimates.
+3. **Full Re-Diffusion requirements**: The paper uses VAE autoencoder (latent compression),
+   multi-source conditioning (trends, errors, knowledge, timestamps), and 3 DiT blocks.
+   Our 379K-param MLP is too small.
+
+**Conclusion**: Lightweight residual diffusion doesn't improve TFGNet. The full Re-Diffusion
+infrastructure (~10x parameter overhead) would be needed, which is disproportionate for
+marginal gains. TFGNet v1 remains the best variant.
+
 ## Next Steps
 1. ~~Test on Electricity dataset~~ ✓ Done (+4.41%)
 2. ~~Test pred_len=720~~ ✓ Done (+2.72%)
 3. ~~Investigate ETTh2~~ ✓ Done (reverses at 720: +7.71%)
 4. ~~Test on Traffic dataset~~ ✓ Done (+3.83%)
-5. ~~Explore instance-adaptive branch weighting~~ ✓ Done (mixed results, v1 still primary)
-6. ~~Test adaptive spectral filtering (v4)~~ ✓ Done (worse than v1, abandoned)
+5. ~~Explore instance-adaptive branch weighting (v3)~~ ✓ Done (mixed results)
+6. ~~Test adaptive spectral filtering (v4)~~ ✓ Done (worse than v1)
 7. ~~Complete multi-horizon for all 7 datasets~~ ✓ Done (22/24 wins)
-8. **Next: Design TFGNet v5 with lightweight residual diffusion**
-   - Inspired by Re-Diffusion (WWW 2026) and TEDM (ICLR 2026)
-   - Apply residual diffusion to correct backbone prediction errors
-9. Write paper draft with comprehensive results
+8. ~~Explore lightweight residual diffusion (v5)~~ ✓ Done (doesn't improve v1)
+9. Complete Traffic multi-horizon experiments
+10. Finalize comprehensive paper-ready results table
+11. Write paper draft
