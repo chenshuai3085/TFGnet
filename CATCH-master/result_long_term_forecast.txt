@@ -16,3 +16,9 @@ mse:0.3895326256752014, mae:0.4039728343486786
 train_DualBranch_ETTh2_M_ft96_sl96_ll96_pl512_dm8_nh2_el1_dl512_df1_fctimeF_ebTrue_dttest_projection_0  
 mse:0.30726611614227295, mae:0.3559955954551697
 
+TFGNet_ETTh1_96_96_TFGNet_ETTh1_M_ft96_sl48_ll96_pl512_dm8_nh2_el1_dl512_df1_fctimeF_ebTrue_dttest_projection_0  
+mse:0.39326807856559753, mae:0.4088961184024811
+
+TFGNet_v4_ETTh1_96_96_TFGNet_ETTh1_M_ft96_sl48_ll96_pl512_dm8_nh2_el1_dl512_df1_fctimeF_ebTrue_dttest_projection_0  
+mse:0.38641732931137085, mae:0.40362653136253357
+

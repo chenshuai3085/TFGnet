@@ -168,6 +168,7 @@ class FrequencyBranch(nn.Module):
         B, T, N = x.shape
 
         # 1. FFT per variable: [B, T, N] -> permute -> [B, N, T] -> fft -> [B, N, T] (complex)
+        # Force float32 for cuFFT compatibility with AMP
         x_t = x.permute(0, 2, 1).float()
         x_freq = torch.fft.fft(x_t, dim=-1)  # [B, N, seq_len] complex
 
@@ -191,10 +192,10 @@ class FrequencyBranch(nn.Module):
         # 6. Reconstruct frequency for prediction (full complex spectrum)
         pred_real = self.real_head(h)  # [B, N, pred_len]
         pred_imag = self.imag_head(h)  # [B, N, pred_len]
-        pred_complex = torch.complex(pred_real, pred_imag)  # [B, N, pred_len]
+        pred_complex = torch.complex(pred_real.float(), pred_imag.float())  # [B, N, pred_len]
 
-        # 7. Inverse FFT to get time-domain prediction
-        pred_time = torch.fft.ifft(pred_complex).real  # [B, N, pred_len]
+        # 7. Inverse FFT to get time-domain prediction (force float32 for cuFFT compatibility)
+        pred_time = torch.fft.ifft(pred_complex).real.to(h.dtype)  # [B, N, pred_len]
         pred_time = pred_time.permute(0, 2, 1)  # [B, pred_len, N]
 
         # pred_complex permuted to [B, pred_len, N] for freq loss compatibility
@@ -377,6 +378,9 @@ class Model(nn.Module):
         # Output projection: d_model -> pred_len
         self.output_proj = nn.Linear(configs.d_model, configs.pred_len)
 
+        # Learnable weights for combining predictions from different branches
+        self.branch_weights = nn.Parameter(torch.tensor([1.0, 1.0, 0.1]))  # [seasonal, trend, freq]
+
     def forward(self, x_enc, x_mark_enc, x_dec, x_mark_dec, mask=None):
         # x_enc: [B, seq_len, N]
 
@@ -405,8 +409,8 @@ class Model(nn.Module):
         seasonal_pred = self.output_proj(fused).permute(0, 2, 1)  # [B, pred_len, N]
 
         # 9. Combine seasonal prediction with trend prediction and frequency auxiliary
-        freq_weight = 0.1  # Small weight for frequency branch auxiliary prediction
-        prediction = seasonal_pred + trend_pred + freq_weight * freq_pred
+        w = torch.softmax(self.branch_weights, dim=0)
+        prediction = w[0] * seasonal_pred + w[1] * trend_pred + w[2] * freq_pred
 
         # 10. RevIN denormalization
         prediction = self.revin(prediction, 'denorm')
