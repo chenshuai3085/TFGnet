@@ -1,7 +1,7 @@
 import os
 import torch
 from model import Transformer, Informer, Reformer, Flowformer, Flashformer, \
-    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch
+    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet
 
 
 class Exp_Basic(object):
@@ -19,7 +19,8 @@ class Exp_Basic(object):
             'iFlowformer': iFlowformer,
             'iFlashformer': iFlashformer,
             'CATCH': CATCH,
-            'DualBranch': DualBranch
+            'DualBranch': DualBranch,
+            'TFGNet': TFGNet
         }
         self.device = self._acquire_device()
         self.model = self._build_model().to(self.device)

@@ -102,7 +102,9 @@ if __name__ == '__main__':
     parser.add_argument('--regular_lambda', type=float, default=0.5, help='lambda for dcloss')
     parser.add_argument('--temperature', type=float, default=0.07, help='temperature in CATCH')
     parser.add_argument('--auxi_lambda', type=float, default=0.005, help='lambda for frequency auxi loss')
-    
+
+    # TFGNet
+    parser.add_argument('--n_prototypes', type=int, default=32, help='number of global prototypes in TFGNet')
 
     args = parser.parse_args()
     args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False

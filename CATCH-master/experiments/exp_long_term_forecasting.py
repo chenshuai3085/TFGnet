@@ -58,13 +58,13 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
                         outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                        if self.args.model in ['CATCH', 'DualBranch']:
+                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
                             outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                         elif self.args.output_attention:
                             outputs = outputs[0]
                 else:
                     outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                    if self.args.model in ['CATCH', 'DualBranch']:
+                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
                         outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                     elif self.args.output_attention:
                         outputs = outputs[0]
@@ -130,26 +130,24 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
                         outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                        # 如果是 CATCH 模型，进行拆包并计算复合 Loss
-                        if self.args.model in ['CATCH', 'DualBranch']:
+                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
                             outputs, complex_z, dcloss = outputs
                             f_dim = -1 if self.args.features == 'MS' else 0
                             outputs = outputs[:, -self.args.pred_len:, f_dim:]
                             batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
-                            
-                            # 1. 基础 MSE Loss
+
                             loss_mse = criterion(outputs, batch_y)
-                            
-                            # 2. 辅助频域 Loss (这里将真实值转换为频域进行对比)
-                            # 注意：需要获取内部的 catch 模型实例来使用 revin_layer
+
+                            # Frequency loss: normalize target using the appropriate RevIN
                             base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
-                            catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
-                            norm_target = catch_model.revin_layer(batch_y, 'transform')
-                            
-                            # 注意：修改原版 frequency_loss 的实现，使其能接收 pred_len 的序列
-                            loss_freq = freq_criterion(complex_z, norm_target) 
-                            
-                            # 3. 总 Loss = MSE + 频域Loss + 通道聚类Loss
+                            if self.args.model == 'TFGNet':
+                                # TFGNet uses a single top-level RevIN; use stored stats
+                                norm_target = base_model.revin(batch_y, 'transform')
+                            else:
+                                catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
+                                norm_target = catch_model.revin_layer(batch_y, 'transform')
+
+                            loss_freq = freq_criterion(complex_z, norm_target)
                             loss = loss_mse + self.args.auxi_lambda * loss_freq + self.args.regular_lambda * dcloss
                         else:
                             if self.args.output_attention:
@@ -158,21 +156,25 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                             outputs = outputs[:, -self.args.pred_len:, f_dim:]
                             batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
                             loss = criterion(outputs, batch_y)
-                            
+
                         train_loss.append(loss.item())
                 else:
                     outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                    if self.args.model in ['CATCH', 'DualBranch']:
+                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
                         outputs, complex_z, dcloss = outputs
                         f_dim = -1 if self.args.features == 'MS' else 0
                         outputs = outputs[:, -self.args.pred_len:, f_dim:]
                         batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
-                        
+
                         loss_mse = criterion(outputs, batch_y)
                         base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
-                        catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
-                        norm_target = catch_model.revin_layer(batch_y, 'transform')
-                        loss_freq = frequency_loss(complex_z, norm_target) 
+                        if self.args.model == 'TFGNet':
+                            norm_target = base_model.revin(batch_y, 'norm')
+                            base_model.revin(batch_x, 'norm')
+                        else:
+                            catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
+                            norm_target = catch_model.revin_layer(batch_y, 'transform')
+                        loss_freq = freq_criterion(complex_z, norm_target)
                         loss = loss_mse + self.args.auxi_lambda * loss_freq + self.args.regular_lambda * dcloss
                     else:
                         if self.args.output_attention:
@@ -181,7 +183,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                         outputs = outputs[:, -self.args.pred_len:, f_dim:]
                         batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
                         loss = criterion(outputs, batch_y)
-                        
+
                     train_loss.append(loss.item())
 
                 if (i + 1) % 100 == 0:
@@ -253,13 +255,13 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
                         outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                        if self.args.model in ['CATCH', 'DualBranch']:
+                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
                             outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                         elif self.args.output_attention:
                             outputs = outputs[0]
                 else:
                     outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                    if self.args.model in ['CATCH', 'DualBranch']:
+                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
                         outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                     elif self.args.output_attention:
                         outputs = outputs[0]
