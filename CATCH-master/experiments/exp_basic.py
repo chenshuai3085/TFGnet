@@ -1,7 +1,7 @@
 import os
 import torch
 from model import Transformer, Informer, Reformer, Flowformer, Flashformer, \
-    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet, TFGNet_v2, TFGNet_v3
+    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet, TFGNet_v2, TFGNet_v3, TFGNet_v4
 from model import TFGNet_ablation
 # Create module-like wrappers for ablation variants
 import types
@@ -30,6 +30,7 @@ class Exp_Basic(object):
             'TFGNet': TFGNet,
             'TFGNet_v2': TFGNet_v2,
             'TFGNet_v3': TFGNet_v3,
+            'TFGNet_v4': TFGNet_v4,
             'TFGNet_NoGlobal': TFGNet_NoGlobal,
             'TFGNet_NoFreq': TFGNet_NoFreq,
             'TFGNet_NoDecomp': TFGNet_NoDecomp,
