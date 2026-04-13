@@ -58,13 +58,13 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
                         outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
+                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet', 'TFGNet_NoGlobal', 'TFGNet_NoFreq', 'TFGNet_NoDecomp', 'TFGNet_NoFusion']:
                             outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                         elif self.args.output_attention:
                             outputs = outputs[0]
                 else:
                     outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
+                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet', 'TFGNet_NoGlobal', 'TFGNet_NoFreq', 'TFGNet_NoDecomp', 'TFGNet_NoFusion']:
                         outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                     elif self.args.output_attention:
                         outputs = outputs[0]
@@ -130,7 +130,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
                         outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
+                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet', 'TFGNet_NoGlobal', 'TFGNet_NoFreq', 'TFGNet_NoDecomp', 'TFGNet_NoFusion']:
                             outputs, complex_z, dcloss = outputs
                             f_dim = -1 if self.args.features == 'MS' else 0
                             outputs = outputs[:, -self.args.pred_len:, f_dim:]
@@ -140,7 +140,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                             # Frequency loss: normalize target using the appropriate RevIN
                             base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
-                            if self.args.model == 'TFGNet':
+                            if self.args.model.startswith('TFGNet'):
                                 # TFGNet uses a single top-level RevIN; use stored stats
                                 norm_target = base_model.revin(batch_y, 'transform')
                             else:
@@ -160,7 +160,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                         train_loss.append(loss.item())
                 else:
                     outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
+                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet', 'TFGNet_NoGlobal', 'TFGNet_NoFreq', 'TFGNet_NoDecomp', 'TFGNet_NoFusion']:
                         outputs, complex_z, dcloss = outputs
                         f_dim = -1 if self.args.features == 'MS' else 0
                         outputs = outputs[:, -self.args.pred_len:, f_dim:]
@@ -168,7 +168,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                         loss_mse = criterion(outputs, batch_y)
                         base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
-                        if self.args.model == 'TFGNet':
+                        if self.args.model.startswith('TFGNet'):
                             norm_target = base_model.revin(batch_y, 'norm')
                             base_model.revin(batch_x, 'norm')
                         else:
@@ -255,13 +255,13 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 if self.args.use_amp:
                     with torch.cuda.amp.autocast():
                         outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
+                        if self.args.model in ['CATCH', 'DualBranch', 'TFGNet', 'TFGNet_NoGlobal', 'TFGNet_NoFreq', 'TFGNet_NoDecomp', 'TFGNet_NoFusion']:
                             outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                         elif self.args.output_attention:
                             outputs = outputs[0]
                 else:
                     outputs = self.model(batch_x, batch_x_mark, dec_inp, batch_y_mark)
-                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet']:
+                    if self.args.model in ['CATCH', 'DualBranch', 'TFGNet', 'TFGNet_NoGlobal', 'TFGNet_NoFreq', 'TFGNet_NoDecomp', 'TFGNet_NoFusion']:
                         outputs = outputs[0] # CATCH 的第 0 个返回值即为预测的序列输出
                     elif self.args.output_attention:
                         outputs = outputs[0]

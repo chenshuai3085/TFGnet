@@ -1,7 +1,14 @@
 import os
 import torch
 from model import Transformer, Informer, Reformer, Flowformer, Flashformer, \
-    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet
+    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet, TFGNet_v2
+from model import TFGNet_ablation
+# Create module-like wrappers for ablation variants
+import types
+for _name in ['NoGlobal', 'NoFreq', 'NoDecomp', 'NoFusion']:
+    _mod = types.ModuleType(f'TFGNet_{_name}')
+    _mod.Model = getattr(TFGNet_ablation, f'Model_{_name}')
+    locals()[f'TFGNet_{_name}'] = _mod
 
 
 class Exp_Basic(object):
@@ -20,7 +27,12 @@ class Exp_Basic(object):
             'iFlashformer': iFlashformer,
             'CATCH': CATCH,
             'DualBranch': DualBranch,
-            'TFGNet': TFGNet
+            'TFGNet': TFGNet,
+            'TFGNet_v2': TFGNet_v2,
+            'TFGNet_NoGlobal': TFGNet_NoGlobal,
+            'TFGNet_NoFreq': TFGNet_NoFreq,
+            'TFGNet_NoDecomp': TFGNet_NoDecomp,
+            'TFGNet_NoFusion': TFGNet_NoFusion
         }
         self.device = self._acquire_device()
         self.model = self._build_model().to(self.device)
