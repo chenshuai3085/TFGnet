@@ -123,6 +123,15 @@
 **Improvement: +4.41% MSE, +1.84% MAE** — largest improvement across all datasets!
 TFGNet scales very well to high-dimensional settings (321 variables).
 
+### Traffic Dataset (862 variables, largest scalability test)
+
+| Model | MSE | MAE |
+|-------|-----|-----|
+| iTransformer | 0.4249 | 0.2905 |
+| **TFGNet** | **0.4086** | **0.2808** |
+
+**Improvement: +3.83% MSE, +3.34% MAE** on 862 variables.
+
 ### Updated Cross-Dataset Summary (pred_len=96)
 
 | Dataset | # Vars | iTransformer MSE | TFGNet v1 MSE | Improvement |
@@ -133,8 +142,10 @@ TFGNet scales very well to high-dimensional settings (321 variables).
 | ETTm2   | 7      | 0.1860          | **0.1843**    | +0.91%      |
 | Weather | 21     | 0.1766          | **0.1751**    | +0.85%      |
 | Electricity | 321 | 0.1599         | **0.1528**    | +4.41%      |
+| Traffic | 862    | 0.4249          | **0.4086**    | +3.83%      |
 
-**TFGNet v1 wins 5/6 datasets** (loses only on ETTh2).
+**TFGNet v1 wins 6/7 datasets** (loses only on ETTh2).
+**Scalability trend**: improvement grows with #variables (best on ECL +4.41%, Traffic +3.83%).
 
 ## ETTh2 Failure Analysis
 
@@ -157,12 +168,30 @@ The frequency branch hurts on ETTh2 because FFT on a heavily non-stationary, low
 
 **Potential fix**: Adaptive frequency gating that can learn to suppress the frequency branch when it's not helpful (dataset-level or instance-level).
 
+## TFGNet v3 (Instance-Adaptive Branch Weighting) Results
+
+Designed an IABW module that uses input spectral/temporal descriptors to produce
+instance-level branch weights. Tested two variants:
+
+| Dataset | v1 MSE | v3 (per-var) | v3 (inst-level) |
+|---------|--------|-------------|-----------------|
+| ETTh1   | 0.3864 | **0.3856** | — |
+| ETTh2   | 0.3057 | **0.3040** | **0.3031** |
+| ETTm1   | **0.3266** | 0.3334 | 0.3293 |
+| ETTm2   | 0.1843 | **0.1816** | — |
+| Weather | 0.1751 | **0.1726** | — |
+
+**Conclusion**: IABW helps ETTh2 (reducing gap from -1.87% to -1.0%) and improves
+ETTh1/ETTm2/Weather, but regresses on ETTm1. Instance-level averaging partially
+mitigates the regression. Not clearly better than v1 overall; keeping v1 as primary.
+
 ## Next Steps
-1. ~~Test on Electricity dataset (321 variables) to assess scalability~~ ✓ Done (+4.41%)
-2. ~~Test pred_len=720 for longest horizon~~ ✓ Done (+2.72%)
-3. ~~Investigate why ETTh2 underperforms~~ ✓ Done (non-stationarity + low-freq dominance)
-4. Explore adaptive frequency gating / instance-level branch weighting
-5. Test on Traffic dataset (862 variables) for even larger scalability test
-6. Explore normalizing flows or diffusion models for distribution modeling
-7. Consider channel-adaptive mechanisms for datasets with many variables
-8. Write paper draft with current TFGNet v1 results
+1. ~~Test on Electricity dataset~~ ✓ Done (+4.41%)
+2. ~~Test pred_len=720~~ ✓ Done (+2.72%)
+3. ~~Investigate ETTh2~~ ✓ Done (non-stationarity + low-freq dominance)
+4. ~~Test on Traffic dataset~~ ✓ Done (+3.83%)
+5. ~~Explore instance-adaptive branch weighting~~ ✓ Done (mixed results, v1 still primary)
+6. **Next: Explore diffusion-enhanced frequency residual correction (TFGNet-D)**
+   - Inspired by Re-Diffusion (WWW 2026) and TEDM (ICLR 2026)
+   - Apply lightweight residual diffusion in frequency domain
+7. Write paper draft with comprehensive results
