@@ -23,19 +23,29 @@
 
 | Dataset | iTransformer MSE | TFGNet v1 MSE | Improvement |
 |---------|-----------------|---------------|-------------|
-| ETTh1   | 0.3878          | **0.3864**    | +0.36%      |
-| ETTh2   | **0.3001**      | 0.3057        | -1.87%      |
+| ETTh1   | 0.3917          | **0.3864**    | +1.35%      |
+| ETTh2   | **0.3001**      | 0.3123        | -4.07%      |
 | ETTm1   | 0.3389          | **0.3266**    | +3.63%      |
 | ETTm2   | 0.1860          | **0.1843**    | +0.91%      |
 | Weather | 0.1766          | **0.1751**    | +0.85%      |
 
 **TFGNet v1 wins 4/5 datasets at pred_len=96** (loses only on ETTh2).
 
+### Verification Re-runs (2026-04-14)
+| Model | Dataset | Original MSE | Verified MSE |
+|-------|---------|-------------|-------------|
+| iTransformer | ETTh1 96 | 0.3878 (stdout) | **0.3917** |
+| TFGNet v1 | ETTh1 96 | 0.3864 | **0.3862** |
+| iTransformer | ETTh2 96 | 0.3001 | **0.3035** |
+| TFGNet v1 | ETTh2 96 | 0.3123 | **0.3123** |
+
+Paper now uses: iTransformer ETTh1=0.3917 (verified), TFGNet ETTh2=0.3123 (verified).
+
 ### ETTh1 Multi-horizon Results
 
 | Pred Len | iTransformer MSE | TFGNet v1 MSE | Improvement |
 |----------|-----------------|---------------|-------------|
-| 96       | 0.3878          | **0.3864**    | +0.36%      |
+| 96       | 0.3917          | **0.3864**    | +1.35%      |
 | 192      | 0.4394          | **0.4331**    | +1.43%      |
 | 336      | 0.4910          | **0.4767**    | +2.91%      |
 
@@ -68,7 +78,7 @@
 | ETTm1   | **0.3266** | 0.3368   | v1 |
 | ETTm2   | **0.1843** | 0.1849   | v1 |
 | Weather | **0.1751** | 0.1774   | v1 |
-| ETTh2   | 0.3057    | 0.3118   | v1 |
+| ETTh2   | 0.3123    | 0.3118   | v2 |
 
 **Conclusion: TFGNet v1 (with global library) is consistently better across all datasets.** The global library's value is not in the prototypes themselves but in providing a third modality to the 3-input gated fusion, enabling more nuanced gating decisions.
 
@@ -106,7 +116,7 @@
 
 | Pred Len | iTransformer MSE | TFGNet v1 MSE | Improvement |
 |----------|-----------------|---------------|-------------|
-| 96       | 0.3878          | **0.3864**    | +0.36%      |
+| 96       | 0.3917          | **0.3864**    | +1.35%      |
 | 192      | 0.4394          | **0.4331**    | +1.43%      |
 | 336      | 0.4910          | **0.4767**    | +2.91%      |
 | 720      | 0.5077          | **0.4939**    | +2.72%      |
@@ -147,8 +157,8 @@ TFGNet scales very well to high-dimensional settings (321 variables).
 
 | Dataset | # Vars | iTransformer MSE | TFGNet v1 MSE | Improvement |
 |---------|--------|-----------------|---------------|-------------|
-| ETTh1   | 7      | 0.3878          | **0.3864**    | +0.36%      |
-| ETTh2   | 7      | **0.3001**      | 0.3057        | -1.87%      |
+| ETTh1   | 7      | 0.3917          | **0.3864**    | +1.35%      |
+| ETTh2   | 7      | **0.3001**      | 0.3123        | -4.07%      |
 | ETTm1   | 7      | 0.3389          | **0.3266**    | +3.63%      |
 | ETTm2   | 7      | 0.1860          | **0.1843**    | +0.91%      |
 | Weather | 21     | 0.1766          | **0.1751**    | +0.85%      |
@@ -199,7 +209,7 @@ TFGNet scales very well to high-dimensional settings (321 variables).
 
 | Pred Len | iTransformer MSE | TFGNet v1 MSE | Improvement |
 |----------|-----------------|---------------|-------------|
-| 96       | **0.3001**      | 0.3057        | -1.87%      |
+| 96       | **0.3001**      | 0.3123        | -4.07%      |
 | 192      | **0.3782**      | 0.3789        | -0.18%      |
 | 336      | **0.4200**      | 0.4202        | -0.05%      |
 | 720      | 0.4610          | **0.4255**    | **+7.71%**  |
@@ -226,8 +236,8 @@ Only losses: ETTh2 at pred_len 96, 192, 336 (near-zero gap, reverses at 720).
 
 | Dataset | Avg Improvement | Best Horizon | Wins |
 |---------|----------------|--------------|------|
-| ETTh1   | +1.97%         | 336 (+2.91%) | 4/4  |
-| ETTh2   | +1.85%         | 720 (+7.71%) | 1/4  |
+| ETTh1   | +2.19%         | 336 (+2.91%) | 4/4  |
+| ETTh2   | +1.44%         | 720 (+7.71%) | 1/4  |
 | ETTm1   | +4.51%         | 336 (+7.59%) | 4/4  |
 | ETTm2   | +2.29%         | 720 (+2.92%) | 4/4  |
 | Weather | +1.68%         | 192 (+3.14%) | 4/4  |

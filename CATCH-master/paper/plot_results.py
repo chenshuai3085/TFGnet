@@ -24,8 +24,8 @@ plt.rcParams.update({
 # Improvement vs number of variables at pred_len=96
 
 datasets_96 = {
-    'ETTh1\n(7)': 0.36,
-    'ETTh2\n(7)': -1.87,
+    'ETTh1\n(7)': 1.35,
+    'ETTh2\n(7)': -4.07,
     'ETTm1\n(7)': 3.63,
     'ETTm2\n(7)': 0.91,
     'Weather\n(21)': 0.85,
@@ -49,7 +49,7 @@ for bar, val in zip(bars, values):
     ax.text(bar.get_x() + bar.get_width()/2., ypos, f'{val:+.2f}%',
             ha='center', va='bottom' if val >= 0 else 'top', fontsize=10)
 
-ax.set_ylim(-3, 6)
+ax.set_ylim(-5.5, 6)
 plt.tight_layout()
 plt.savefig('paper/fig_scalability.pdf')
 plt.savefig('paper/fig_scalability.png')
@@ -62,8 +62,8 @@ fig, axes = plt.subplots(2, 4, figsize=(16, 8))
 axes = axes.flatten()
 
 horizon_data = {
-    'ETTh1': [0.36, 1.43, 2.91, 2.72],
-    'ETTh2': [-1.87, -0.18, -0.05, 7.71],
+    'ETTh1': [1.35, 1.43, 2.91, 2.72],
+    'ETTh2': [-4.07, -0.18, -0.05, 7.71],
     'ETTm1': [3.63, 4.33, 7.59, 2.44],
     'ETTm2': [0.91, 1.96, 2.51, 2.92],
     'Weather': [0.85, 3.14, 1.91, 1.04],
@@ -139,7 +139,7 @@ print('Saved fig_ablation')
 fig, ax = plt.subplots(figsize=(7, 4))
 
 etth2_iT = [0.3001, 0.3782, 0.4200, 0.4610]
-etth2_TFG = [0.3057, 0.3789, 0.4202, 0.4255]
+etth2_TFG = [0.3123, 0.3789, 0.4202, 0.4255]
 
 x = np.arange(len(horizons))
 width = 0.35

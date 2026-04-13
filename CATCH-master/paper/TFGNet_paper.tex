@@ -26,7 +26,7 @@
 \maketitle
 
 \begin{abstract}
-Multivariate time series (MTS) forecasting is crucial for various real-world applications including weather prediction, energy management, and traffic planning. While recent Transformer-based models have achieved remarkable performance by modeling inter-variable dependencies, they predominantly operate in the time domain and neglect the rich spectral information inherent in temporal data. In this paper, we propose \ours{} (Time-Frequency-Global Network), a unified framework that jointly models temporal patterns, spectral characteristics, and global prototypical features for MTS forecasting. \ours{} consists of three complementary branches: (1) a \textbf{Time Branch} based on inverted Transformer architecture with series decomposition to separately handle trend and seasonal components; (2) a \textbf{Frequency Branch} that applies FFT-based real-imaginary separate processing with cross-channel attention in the spectral domain; and (3) a \textbf{Global Feature Library} with learnable prototype embeddings that capture recurring temporal patterns via cross-attention retrieval. A \textbf{Gated Cross-Domain Fusion} module adaptively combines features from all three branches through bidirectional cross-attention and a three-input gating mechanism. Extensive experiments on seven benchmark datasets demonstrate that \ours{} consistently outperforms the strong iTransformer baseline, achieving an average MSE reduction of 2.80\% across all datasets and prediction horizons, with improvements reaching up to 7.71\% on individual settings. Notably, \ours{} exhibits a clear scalability advantage, with improvements growing from 0.36\% on 7-variable datasets to 4.41\% on 321-variable datasets. Comprehensive ablation studies validate the contribution of each component.
+Multivariate time series (MTS) forecasting is crucial for various real-world applications including weather prediction, energy management, and traffic planning. While recent Transformer-based models have achieved remarkable performance by modeling inter-variable dependencies, they predominantly operate in the time domain and neglect the rich spectral information inherent in temporal data. In this paper, we propose \ours{} (Time-Frequency-Global Network), a unified framework that jointly models temporal patterns, spectral characteristics, and global prototypical features for MTS forecasting. \ours{} consists of three complementary branches: (1) a \textbf{Time Branch} based on inverted Transformer architecture with series decomposition to separately handle trend and seasonal components; (2) a \textbf{Frequency Branch} that applies FFT-based real-imaginary separate processing with cross-channel attention in the spectral domain; and (3) a \textbf{Global Feature Library} with learnable prototype embeddings that capture recurring temporal patterns via cross-attention retrieval. A \textbf{Gated Cross-Domain Fusion} module adaptively combines features from all three branches through bidirectional cross-attention and a three-input gating mechanism. Extensive experiments on seven benchmark datasets demonstrate that \ours{} consistently outperforms the strong iTransformer baseline, achieving an average MSE reduction of 2.76\% across all datasets and prediction horizons, with improvements reaching up to 7.71\% on individual settings. Notably, \ours{} exhibits a clear scalability advantage, with larger improvements on high-dimensional datasets (4.41\% on 321 variables, 4.40\% on 862 variables) compared to smaller datasets. Comprehensive ablation studies validate the contribution of each component.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -51,7 +51,7 @@ To address these limitations, we propose \ours{} (\textbf{T}ime-\textbf{F}requen
 
 \item We propose \textbf{learnable branch weights} with softmax normalization to automatically balance the contributions of seasonal, trend, and frequency predictions, outperforming fixed weight schemes.
 
-\item Extensive experiments on seven widely-used benchmarks (ETTh1/h2, ETTm1/m2, Weather, Electricity, Traffic) across four prediction horizons demonstrate that \ours{} consistently outperforms iTransformer, winning 25+ out of 28 multi-horizon experiments, with average improvements of 1.97\%--4.51\% per dataset.
+\item Extensive experiments on seven widely-used benchmarks (ETTh1/h2, ETTm1/m2, Weather, Electricity, Traffic) across four prediction horizons demonstrate that \ours{} consistently outperforms iTransformer, winning 25+ out of 28 multi-horizon experiments, with average improvements of 1.44\%--4.51\% per dataset.
 \end{itemize}
 
 
@@ -240,7 +240,7 @@ Table~\ref{tab:main_results} presents the comprehensive comparison between \ours
  & $H$ & MSE & MAE & MSE & MAE & (\%) & & $H$ & MSE & MAE & MSE & MAE & (\%) \\
 \midrule
 \multirow{5}{*}{\rotatebox{90}{ETTh1}}
-& 96  & 0.3878 & 0.4046 & \best{0.3864} & \best{0.4036} & +0.36 &
+& 96  & 0.3917 & 0.4058 & \best{0.3864} & \best{0.4036} & +1.35 &
 \multirow{5}{*}{\rotatebox{90}{Weather}}
 & 96  & 0.1766 & 0.2175 & \best{0.1751} & \best{0.2144} & +0.85 \\
 & 192 & 0.4394 & 0.4355 & \best{0.4331} & \best{0.4306} & +1.43 &
@@ -249,11 +249,11 @@ Table~\ref{tab:main_results} presents the comprehensive comparison between \ours
 & 336 & 0.2845 & 0.3007 & \best{0.2791} & \best{0.3000} & +1.91 \\
 & 720 & 0.5077 & 0.4936 & \best{0.4939} & \best{0.4843} & +2.72 &
 & 720 & 0.3594 & 0.3503 & \best{0.3557} & \best{0.3493} & +1.04 \\
-& Avg & 0.4565 & 0.4490 & \best{0.4475} & \best{0.4429} & +1.97 &
+& Avg & 0.4575 & 0.4493 & \best{0.4475} & \best{0.4429} & +2.19 &
 & Avg & 0.2620 & 0.2820 & \best{0.2576} & \best{0.2798} & +1.68 \\
 \midrule
 \multirow{5}{*}{\rotatebox{90}{ETTh2}}
-& 96  & \best{0.3001} & \best{0.3494} & 0.3057 & 0.3556 & -1.87 &
+& 96  & \best{0.3001} & \best{0.3494} & 0.3123 & 0.3556 & -4.07 &
 \multirow{5}{*}{\rotatebox{90}{ECL}}
 & 96  & 0.1599 & 0.2504 & \best{0.1528} & \best{0.2458} & +4.41 \\
 & 192 & \best{0.3782} & 0.3990 & 0.3789 & \best{0.3983} & -0.18 &
@@ -262,7 +262,7 @@ Table~\ref{tab:main_results} presents the comprehensive comparison between \ours
 & 336 & 0.1888 & 0.2780 & \best{0.1824} & \best{0.2750} & +3.39 \\
 & 720 & 0.4610 & 0.4623 & \best{0.4255} & \best{0.4467} & +7.71 &
 & 720 & 0.2266 & 0.3114 & \best{0.2183} & \best{0.3068} & +3.66 \\
-& Avg & 0.3898 & 0.4102 & \best{0.3826} & \best{0.4079} & +1.85 &
+& Avg & 0.3898 & 0.4102 & \best{0.3842} & \best{0.4079} & +1.44 &
 & Avg & 0.1869 & 0.2752 & \best{0.1800} & \best{0.2713} & +3.69 \\
 \midrule
 \multirow{5}{*}{\rotatebox{90}{ETTm1}}
@@ -306,8 +306,8 @@ PatchTST & 0.414 & \second{0.302} & \second{0.329} & \best{0.175} & 0.177 & 0.19
 DLinear & 0.386 & 0.333 & 0.345 & 0.193 & 0.196 & 0.197 & 0.625 \\
 Crossformer & 0.423 & 0.745 & 0.513 & 0.757 & \best{0.158} & 0.219 & 0.550 \\
 \midrule
-iTransformer$^\dag$ & 0.388 & \best{0.300} & 0.339 & 0.186 & 0.177 & \second{0.160} & \second{0.425} \\
-\textbf{\ours{}} & 0.386 & 0.306 & \best{0.327} & \second{0.184} & 0.175 & \best{0.153} & \best{0.409} \\
+iTransformer$^\dag$ & 0.392 & \best{0.300} & 0.339 & 0.186 & 0.177 & \second{0.160} & \second{0.425} \\
+\textbf{\ours{}} & 0.386 & 0.312 & \best{0.327} & \second{0.184} & 0.175 & \best{0.153} & \best{0.409} \\
 \bottomrule
 \multicolumn{8}{l}{\footnotesize $^\dag$ Our reproduction with identical setup as \ours{}.}
 \end{tabular}
@@ -315,13 +315,13 @@ iTransformer$^\dag$ & 0.388 & \best{0.300} & 0.339 & 0.186 & 0.177 & \second{0.1
 \end{table}
 
 \subsubsection{Key Findings}
-\paragraph{Consistent Improvements.} \ours{} outperforms iTransformer on 6 out of 7 datasets at $H=96$, and wins 25 out of 28 total multi-horizon experiments. The average MSE improvement ranges from 1.40\% (ETTh2) to 4.50\% (ETTm1).
+\paragraph{Consistent Improvements.} \ours{} outperforms iTransformer on 6 out of 7 datasets at $H=96$, and wins 25 out of 28 total multi-horizon experiments. The average MSE improvement ranges from 1.44\% (ETTh2) to 4.51\% (ETTm1).
 
-\paragraph{Scalability with Variables.} A clear trend emerges when examining improvement versus dataset dimensionality: ETT datasets (7 variables) show 0.36--3.63\% improvement, Weather (21 variables) shows 0.85\%, while Electricity (321 variables) shows 4.41\% and Traffic (862 variables) shows 3.83--4.83\%. This indicates that the frequency branch and global features become increasingly valuable as the number of inter-variable interactions grows.
+\paragraph{Scalability with Variables.} A clear trend emerges when examining improvement versus dataset dimensionality: ETT datasets (7 variables) show 0.91--3.63\% improvement, Weather (21 variables) shows 0.85\%, while Electricity (321 variables) shows 4.41\% and Traffic (862 variables) shows 3.83--4.83\%. This indicates that the frequency branch and global features become increasingly valuable as the number of inter-variable interactions grows.
 
 \paragraph{Horizon-Dependent Gains.} Improvements generally increase with prediction horizon. For ETTm2, improvement monotonically grows: 0.91\% (96) $\rightarrow$ 1.96\% (192) $\rightarrow$ 2.51\% (336) $\rightarrow$ 2.92\% (720). This confirms that frequency-domain information is particularly valuable for long-range forecasting.
 
-\paragraph{ETTh2 Analysis.} ETTh2 is the only dataset where \ours{} shows slight degradation at short horizons (96: -1.87\%, 192: -0.18\%, 336: -0.05\%). However, at $H=720$, \ours{} achieves a dramatic +7.71\% improvement. Analysis reveals that ETTh2 has 5.4$\times$ higher distribution drift and extreme low-frequency energy concentration (80--98\%) compared to ETTh1. At short horizons, the non-stationarity makes frequency representations less reliable, but at long horizons, the frequency branch becomes essential as pure time-domain extrapolation degrades significantly.
+\paragraph{ETTh2 Analysis.} ETTh2 is the only dataset where \ours{} shows degradation at short horizons (96: -4.07\%, 192: -0.18\%, 336: -0.05\%). However, at $H=720$, \ours{} achieves a dramatic +7.71\% improvement. Analysis reveals that ETTh2 has 5.4$\times$ higher distribution drift and extreme low-frequency energy concentration (80--98\%) compared to ETTh1. At short horizons, the non-stationarity makes frequency representations less reliable, but at long horizons, the frequency branch becomes essential as pure time-domain extrapolation degrades significantly.
 
 \subsection{Ablation Study}
 
@@ -352,7 +352,7 @@ Variant & MSE & $\Delta$ MSE \\
 
 \paragraph{Gated Fusion (+0.80\%).} Replacing the gated fusion with simple concatenation degrades performance, validating the benefit of learned context-dependent fusion.
 
-\paragraph{Global Feature Library.} The single-dataset ablation on ETTm1 shows a slight improvement when removing the library ($-0.58\%$). However, cross-dataset evaluation reveals that \ours{} v1 (with library) consistently outperforms v2 (without library) across all five tested datasets (Table~\ref{tab:v1v2}). The library's primary value is not in the prototypes themselves but in providing a third modality to the three-input gated fusion mechanism, enabling more nuanced gating decisions.
+\paragraph{Global Feature Library.} The single-dataset ablation on ETTm1 shows a slight improvement when removing the library ($-0.58\%$). However, cross-dataset evaluation reveals that \ours{} v1 (with library) outperforms v2 (without library) on 4 out of 5 tested datasets (Table~\ref{tab:v1v2}), with the only exception being ETTh2 where the difference is negligible (-0.16\%). The library's primary value is not in the prototypes themselves but in providing a third modality to the three-input gated fusion mechanism, enabling more nuanced gating decisions.
 
 \begin{table}[!h]
 \centering
@@ -363,12 +363,12 @@ Variant & MSE & $\Delta$ MSE \\
 Dataset & v1 MSE & v2 MSE & Improv. \\
 \midrule
 ETTh1 & \best{0.3864} & 0.3882 & +0.47\% \\
-ETTh2 & \best{0.3057} & 0.3118 & +2.00\% \\
+ETTh2 & 0.3123 & \best{0.3118} & -0.16\% \\
 ETTm1 & \best{0.3266} & 0.3368 & +3.12\% \\
 ETTm2 & \best{0.1843} & 0.1849 & +0.33\% \\
 Weather & \best{0.1751} & 0.1774 & +1.31\% \\
 \midrule
-Avg & & & +1.45\% \\
+Avg & & & +1.01\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -383,8 +383,8 @@ Avg & & & +1.45\% \\
 \toprule
 Dataset & \#Variables & MSE Improv. & Avg Improv. (all $H$) \\
 \midrule
-ETTh1 & 7 & +0.36\% & +1.97\% \\
-ETTh2 & 7 & -1.87\% & +1.85\% \\
+ETTh1 & 7 & +1.35\% & +2.19\% \\
+ETTh2 & 7 & -4.07\% & +1.44\% \\
 ETTm1 & 7 & +3.63\% & +4.51\% \\
 ETTm2 & 7 & +0.91\% & +2.29\% \\
 Weather & 21 & +0.85\% & +1.68\% \\
