@@ -106,6 +106,10 @@ if __name__ == '__main__':
     # TFGNet
     parser.add_argument('--n_prototypes', type=int, default=32, help='number of global prototypes in TFGNet')
 
+    # TFGNet v6
+    parser.add_argument('--use_prob', type=int, default=1, help='use probabilistic output head (1=yes, 0=no)')
+    parser.add_argument('--lambda_prob', type=float, default=0.1, help='weight for Gaussian NLL loss')
+
     args = parser.parse_args()
     args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False
 

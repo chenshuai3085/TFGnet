@@ -144,17 +144,27 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                             loss_mse = criterion(outputs, batch_y)
 
-                            # Frequency loss: normalize target using the appropriate RevIN
-                            base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
-                            if self.args.model.startswith('TFGNet'):
-                                # TFGNet uses a single top-level RevIN; use stored stats
-                                norm_target = base_model.revin(batch_y, 'transform')
+                            if self.args.model == 'TFGNet_v6':
+                                # TFGNet_v6: complex_z is log_var for probabilistic loss
+                                log_var = complex_z
+                                lambda_prob = getattr(self.args, 'lambda_prob', 0.1)
+                                if lambda_prob > 0:
+                                    nll_loss = 0.5 * (log_var + (batch_y - outputs.detach()) ** 2 / torch.exp(log_var)).mean()
+                                    loss = loss_mse + lambda_prob * nll_loss
+                                else:
+                                    loss = loss_mse
                             else:
-                                catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
-                                norm_target = catch_model.revin_layer(batch_y, 'transform')
+                                # Frequency loss: normalize target using the appropriate RevIN
+                                base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
+                                if self.args.model.startswith('TFGNet'):
+                                    # TFGNet uses a single top-level RevIN; use stored stats
+                                    norm_target = base_model.revin(batch_y, 'transform')
+                                else:
+                                    catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
+                                    norm_target = catch_model.revin_layer(batch_y, 'transform')
 
-                            loss_freq = freq_criterion(complex_z, norm_target)
-                            loss = loss_mse + self.args.auxi_lambda * loss_freq + self.args.regular_lambda * dcloss
+                                loss_freq = freq_criterion(complex_z, norm_target)
+                                loss = loss_mse + self.args.auxi_lambda * loss_freq + self.args.regular_lambda * dcloss
                         else:
                             if self.args.output_attention:
                                 outputs = outputs[0]
@@ -179,15 +189,25 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                         batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
 
                         loss_mse = criterion(outputs, batch_y)
-                        base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
-                        if self.args.model.startswith('TFGNet'):
-                            norm_target = base_model.revin(batch_y, 'norm')
-                            base_model.revin(batch_x, 'norm')
+
+                        if self.args.model == 'TFGNet_v6':
+                            log_var = complex_z
+                            lambda_prob = getattr(self.args, 'lambda_prob', 0.1)
+                            if lambda_prob > 0:
+                                nll_loss = 0.5 * (log_var + (batch_y - outputs.detach()) ** 2 / torch.exp(log_var)).mean()
+                                loss = loss_mse + lambda_prob * nll_loss
+                            else:
+                                loss = loss_mse
                         else:
-                            catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
-                            norm_target = catch_model.revin_layer(batch_y, 'transform')
-                        loss_freq = freq_criterion(complex_z, norm_target)
-                        loss = loss_mse + self.args.auxi_lambda * loss_freq + self.args.regular_lambda * dcloss
+                            base_model = self.model.module if isinstance(self.model, nn.DataParallel) else self.model
+                            if self.args.model.startswith('TFGNet'):
+                                norm_target = base_model.revin(batch_y, 'norm')
+                                base_model.revin(batch_x, 'norm')
+                            else:
+                                catch_model = getattr(base_model, 'catch_branch', getattr(base_model, 'catch', None))
+                                norm_target = catch_model.revin_layer(batch_y, 'transform')
+                            loss_freq = freq_criterion(complex_z, norm_target)
+                            loss = loss_mse + self.args.auxi_lambda * loss_freq + self.args.regular_lambda * dcloss
                     else:
                         if self.args.output_attention:
                             outputs = outputs[0]
