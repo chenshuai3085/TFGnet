@@ -436,23 +436,101 @@ v8c beats published DLinear on ETTh1 and ETTh2, but has gap on ETTm datasets.
 4. **d_hidden=4 is a bottleneck**: All v8c runs used d_model=4 (mapped to spectral hidden dim). For sl=336, this creates severe compression (338→4). Testing d_hidden=64.
 5. **ETTm gap analysis**: v8c ETTm1=0.317 vs published 0.299. Gap likely due to shared weights and/or seq_len=96 vs published seq_len=336.
 
+### d_hidden Sweep (ETTh1-96)
+| d_hidden | MSE | Notes |
+|----------|-----|-------|
+| 16 | 0.380 | Too small |
+| 32 | 0.375 | Sub-optimal |
+| **64** | **0.373** | Optimal |
+| 128 | 0.375 | Overfitting |
+
+### Phase 3: Architecture Exploration (v12-v16) and Cross-Dataset Analysis
+
+#### Architecture Variants vs v8c (ETTh1-96)
+| Model | MSE | Delta | Approach |
+|-------|-----|-------|----------|
+| **v8c** | **0.373** | baseline | DLinear + spectral MLP |
+| v13 | 0.373 | +0.2% | 2-layer MLP backbone + spectral |
+| v16 | 0.375 | +0.6% | Gated DLinear (GLU) + spectral |
+| v12 d64 | 0.377 | +1.0% | Multi-scale decomposition + spectral |
+| v15 | 0.377 | +1.1% | DLinear + frequency-domain (FFT→mix→IFFT) prediction |
+| v14 | 0.381 | +2.4% | Patch self-attention + spectral (overfits) |
+
+**Conclusion**: v8c is optimal. Adding complexity (attention, GLU, multi-scale, MLP, IFFT) all hurt or don't help. The DLinear + spectral MLP is the sweet spot for ETT data complexity.
+
+#### Lookback Length Analysis
+| Dataset | sl=96 | sl=336 | Published DLinear |
+|---------|-------|--------|-------------------|
+| ETTh1 (v8c) | **0.373** | 0.376 | 0.384 |
+| ETTh2 (v8c) | **0.289** | 0.289 | 0.289 |
+| ETTm1 (v8c d32) | 0.317 | **0.296** | 0.299 |
+| ETTm2 (v8c d32) | 0.177 | **0.170** | 0.167 |
+
+**Key insight**: Hourly data (ETTh) prefers sl=96. Minute data (ETTm) needs sl=336 due to higher temporal resolution. For sl=336, spectral d_hidden must be reduced from 64→32 to prevent overfitting (169 freq bins vs 49).
+
+#### Spectral Residual Impact by Dataset
+| Dataset | DLinear MSE | v8c MSE | Improvement |
+|---------|-------------|---------|-------------|
+| ETTh1 | 0.387 | 0.373 | **+3.7%** |
+| ETTh2 | 0.289 | 0.289 | **+0%** (no benefit) |
+| ETTm1 sl=96 | 0.349 | 0.317 | **+9.2%** |
+| ETTm1 sl=336 | 0.302 | 0.296 | **+2.0%** |
+| ETTm2 sl=336 | — | 0.170 | — |
+
+**Key finding**: Spectral residual helps most on data with strong periodicity. ETTm1 (15-min intervals) benefits most, ETTh2 shows zero benefit. The spectral module captures intra-day periodic patterns that DLinear misses.
+
+#### Best Results vs Published Baselines (pred_len=96)
+| Dataset | v8c (ours) | DLinear | PatchTST | xPatch |
+|---------|-----------|---------|----------|--------|
+| ETTh1 | **0.373** | 0.384 | 0.370 | 0.355 |
+| ETTh2 | 0.289 | 0.289 | 0.274 | 0.276 |
+| ETTm1 | **0.296** | 0.299 | 0.290 | 0.288 |
+| ETTm2 | 0.170 | 0.167 | 0.165 | 0.151 |
+
+**Status**: Beats DLinear on ETTh1 and ETTm1. Matches PatchTST on ETTh1 (0.7% gap). Significant gap to xPatch on all datasets (5-13%).
+
+### Paper Research (Round 2)
+
+| Paper | Venue | Key Idea | Relevance |
+|-------|-------|----------|-----------|
+| **FilterNet** | NeurIPS 2024 | Learnable frequency filters replace attention/linear. PaiFilter (fixed) and TexFilter (contextual). ETTh1-96: MSE≈0.375 | **High**: Contextual filter → v18 design |
+| **PatchMLP** | AAAI 2025 | Patches are key to Transformer performance, not attention. Multi-scale patch embedding | Medium: Patching insight |
+| **ReCast** | AAAI 2026 | Codebook-assisted dual-path: quantization path (recurring patterns) + residual path (fine-grained). Reliability-aware codebook updating | Medium: Dual-path + codebook ideas |
+| **FreTS** | NeurIPS 2023 | Frequency-domain MLPs on complex FFT coefficients. Global view + energy compaction advantages | Medium: Complex-valued freq operations |
+| **SOFTS** | NeurIPS 2024 | STAR module for O(C) channel interaction via centralized core representation | Low: CI mode already best for ETT |
+| **TimeAlign** | ICLR 2026 | Auxiliary reconstruction branch + representation alignment. Models overemphasize low-freq, neglect high-freq | Medium: High-freq preservation insight |
+| **TEDM** | ICLR 2026 | Diffusion-based forecasting with data-driven noise schedules | Low: Too complex for our lightweight approach |
+| **PHAT** | ICLR 2026 | Period heterogeneity: groups variates by dominant periods | Low: Transformer-heavy |
+
+### New Architecture Designs (v17-v20b)
+
+Based on paper insights, designed 7 new architectures:
+
+| Model | Params (sl=96) | Approach | Inspiration |
+|-------|---------------|----------|-------------|
+| v17 | ~30K | Spectral Prototype + DLinear | Medical prototypes |
+| v17b | ~45K | Prototype MoE DLinear | ReCast codebook |
+| **v18** | 21.8K | ContextualFilter(seasonal) → Linear + Linear(trend) | FilterNet TexFilter |
+| v18b | 38.6K | ContextualFilter + SpectralResidual | v18 + v8c combined |
+| **v19** | 32.0K | Dual-Branch (Time + Freq) + SpectralGate adaptive fusion | Project core novelty |
+| **v20** | 26.6K | DLinear + SpectralFiLM (per-sample modulation) | FiLM + spectral |
+| v20b | 29.8K | ContextualFilter + DLinear + SpectralFiLM | v18 + v20 combined |
+
+Key design rationale:
+- **v18**: FilterNet showed frequency filtering is more principled than spectral MLP prediction. Element-wise filter (FFT → multiply → IFFT) preserves time-domain structure, then linear predicts.
+- **v19**: Realizes the project's original goal of time-frequency dual-branch fusion. Adaptive gate based on spectral energy distribution decides per-sample how much to trust each branch.
+- **v20**: FiLM modulation: instead of v8c's additive residual (shared scalar scale), generates per-sample gamma/beta from spectral features to modulate DLinear prediction. Addresses v8c's limitation of fixed-scale residual.
+
 ### Experiments In Progress
-- v8c with d_hidden=64 (sl=96 and sl=336) on ETTh1
-- v12 (multi-scale decomposition + spectral residual) on ETTh1
-- v11/v11b on ETTm1 (per-channel weights may help more on minute-level data)
-- DLinear on ETTm1 with sl=336
+- Multi-horizon (96, 192, 336, 720) sweep on all 4 ETT datasets with best v8c settings (7/16 done)
+- New model tests on ETTh1-96: v17, v17b, v18, v18b, v19, v20, v20b (waiting for GPU)
 
 ## Next Steps
-1. ~~Test on Electricity dataset~~ ✓ Done (+4.41%)
-2. ~~Test pred_len=720~~ ✓ Done (+2.72%)
-3. ~~Investigate ETTh2~~ ✓ Done (reverses at 720: +7.71%)
-4. ~~Test on Traffic dataset~~ ✓ Done (+3.83%)
-5. ~~Explore instance-adaptive branch weighting (v3)~~ ✓ Done (mixed results)
-6. ~~Test adaptive spectral filtering (v4)~~ ✓ Done (worse than v1)
-7. ~~Complete multi-horizon for all 7 datasets~~ ✓ Done (22/24 wins)
-8. ~~Explore lightweight residual diffusion (v5)~~ ✓ Done (doesn't improve v1)
-9. ~~DLinear backbone (v6-v8)~~ ✓ Done (v8c best: ETTh1=0.373)
-10. ~~Architecture variants (v10-v12)~~ In progress
-11. Close gap to xPatch (0.355) on ETTh1 — need ~5% more improvement
-12. Close ETTm gap — test per-channel + longer lookback
-13. Run best model on all horizons (96, 192, 336, 720)
+1. ~~Architecture variants (v10-v16)~~ ✓ Done (v8c still best)
+2. ~~d_hidden sweep~~ ✓ Done (64 optimal for sl=96, 32 for sl=336)
+3. ~~Cross-dataset analysis~~ ✓ Done (spectral helps ETTm1 most, ETTh2 not at all)
+4. **Multi-horizon sweep**: Run v8c on all 4 ETT datasets × 4 horizons (IN PROGRESS)
+5. **New architecture tests**: v17-v20b on ETTh1-96 (PENDING GPU)
+6. **If new best found**: Full multi-horizon + multi-dataset evaluation
+7. **Paper contributions**: Adaptive time-freq dual-branch fusion (v19) as main novelty
+6. Consider ensemble or boosting strategies

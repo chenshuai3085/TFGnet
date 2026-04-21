@@ -1,0 +1,83 @@
+#!/bin/bash
+# Test new architectures on ETTh1-96 (priority order)
+# Baseline: v8c = 0.3723 MSE
+
+GPU=0
+
+# === Priority 1: Most promising ===
+
+echo "=== v18 (ContextualFilter DLinear) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v18 --model TFGNet_v18 --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 4 --d_ff 256 --moving_avg 49 --des 'v18_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+echo "=== v20 (Spectral FiLM-DLinear) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v20 --model TFGNet_v20 --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 4 --d_ff 256 --moving_avg 49 --des 'v20_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+echo "=== v19 (Dual-Branch Adaptive Fusion) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v19 --model TFGNet_v19 --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 4 --d_ff 256 --moving_avg 49 --des 'v19_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+# === Priority 2: Combinations ===
+
+echo "=== v20b (CtxFilter + FiLM) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v20b --model TFGNet_v20b --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 4 --d_ff 256 --moving_avg 49 --des 'v20b_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+echo "=== v18b (CtxFilter + SpectralResidual) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v18b --model TFGNet_v18b --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 4 --d_ff 256 --moving_avg 49 --des 'v18b_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+# === Priority 3: Prototype-based ===
+
+echo "=== v17 (Spectral Prototype + DLinear) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v17 --model TFGNet_v17 --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 8 --d_ff 256 --moving_avg 49 --des 'v17_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+echo "=== v17b (Prototype MoE DLinear) ETTh1-96 ==="
+python -u run.py \
+  --is_training 1 --root_path ./data/ --data_path ETTh1.csv \
+  --model_id ETTh1_96_96_v17b --model TFGNet_v17b --data ETTh1 \
+  --features M --seq_len 96 --label_len 48 --pred_len 96 \
+  --e_layers 2 --d_layers 1 --factor 3 --enc_in 7 --dec_in 7 --c_out 7 \
+  --d_model 64 --n_heads 8 --d_ff 256 --moving_avg 49 --des 'v17b_initial' \
+  --itr 1 --train_epochs 20 --batch_size 32 --learning_rate 0.005 --lradj type1 \
+  --gpu ${GPU}
+
+echo "=== All new model tests complete ==="
