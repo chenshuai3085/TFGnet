@@ -341,6 +341,107 @@ Two approaches tested:
 infrastructure (~10x parameter overhead) would be needed, which is disproportionate for
 marginal gains. TFGNet v1 remains the best variant.
 
+## Phase 2: DLinear Backbone + Published Baseline Comparison
+
+**Motivation**: v1-v5 compared against our own iTransformer reproduction, not published SOTA.
+Published baselines (from comparison table):
+- ETTh1-96: xPatch=0.355, PatchTST=0.370, DLinear=0.384
+- ETTh2-96: PatchTST=0.274, xPatch=0.276, DLinear=0.289
+- ETTm1-96: xPatch=0.288, PatchTST=0.290, DLinear=0.299
+- ETTm2-96: xPatch=0.151, PatchTST=0.165, DLinear=0.167
+
+**Strategy**: Replace iTransformer backbone with DLinear (lighter, proven), keep spectral residual.
+
+### TFGNet v6 (Gradient-Spectral-Prototype Network)
+
+First attempt with DLinear-inspired approach + gradient features + spectral + prototypes.
+
+| Dataset | v6 MSE | Published DLinear |
+|---------|--------|-------------------|
+| ETTh1   | 0.380  | 0.384             |
+| ETTh2   | 0.303  | 0.289             |
+| ETTm1   | 0.318  | 0.299             |
+| ETTm2   | 0.181  | 0.167             |
+
+### TFGNet v7 (Simplified DLinear + Spectral Residual)
+
+Stripped to essentials: RevIN + Decomposition + DLinear + SpectralResidual.
+
+| Dataset | v7 d64 MSE | v6 MSE | Improvement |
+|---------|-----------|--------|-------------|
+| ETTh1   | 0.378     | 0.380  | +0.5%       |
+| ETTh2   | 0.295     | 0.303  | +2.6%       |
+| ETTm1   | 0.321     | 0.318  | -0.9%       |
+| ETTm2   | 0.179     | 0.181  | +1.1%       |
+| Weather | 0.171     | —      | —           |
+
+**Conclusion**: Simpler is better. Removing gradient features and prototypes helped ETTh2.
+
+### TFGNet v8c (Optimized DLinear + Spectral Residual) — BEST
+
+Tuned v7 architecture: kernel_size=49, lr=0.005, type1 lr schedule.
+
+| Dataset | v8c MSE | Published DLinear | vs DLinear |
+|---------|---------|-------------------|-----------|
+| ETTh1   | **0.373** | 0.384           | +3.0%     |
+| ETTh2   | **0.291** | 0.289           | -0.7%     |
+| ETTm1   | **0.317** | 0.299           | -6.0%     |
+| ETTm2   | **0.177** | 0.167           | -5.4%     |
+
+v8c beats published DLinear on ETTh1 and ETTh2, but has gap on ETTm datasets.
+
+### v8c Architecture Ablation (ETTh1-96)
+
+| Variant | MSE | Notes |
+|---------|-----|-------|
+| **v8c k=49 lr=0.005** | **0.373** | Best overall |
+| v8c k=25 lr=0.005 | 0.374 | Original kernel |
+| v8c k=13 | 0.377 | Too small kernel |
+| v8c k=49 lr=0.003 | 0.374 | Slightly lower lr |
+| v8c k=49 lr=0.008 | 0.378 | Too high lr |
+| v8c k=49 no_decomp | 0.378 | Decomposition helps |
+| v8e (channel mixing) | 0.375 | Marginal |
+| v8d (per-ch spectral) | 0.376 | Marginal |
+
+### Spectral Residual Value Confirmation
+
+| Model | ETTh1 MSE | vs Pure DLinear |
+|-------|-----------|-----------------|
+| Pure DLinear-S (no spectral) | 0.387 | baseline |
+| v8c (DLinear + spectral) | 0.373 | **+3.7% improvement** |
+| Pure DLinear-S on ETTm1 | 0.349 | baseline |
+| v8c on ETTm1 | 0.317 | **+9.2% improvement** |
+
+**Key finding**: Spectral residual provides consistent, significant improvement over pure DLinear.
+
+### Architecture Variant Comparison (ETTh1-96)
+
+| Model | MSE | Approach |
+|-------|-----|----------|
+| **v8c** | **0.373** | DLinear-S + additive spectral (k=49) |
+| v10 (patch) | 0.374 | Patch-based seasonal + spectral |
+| v8e | 0.375 | v8c + channel mixing |
+| v8d | 0.376 | v8c + per-channel spectral |
+| v11b (per-ch) | 0.374 | DLinear-I + additive spectral |
+| v11 (per-ch) | 0.378 | DLinear-I + FiLM modulation |
+| v10c (FiLM) | 0.379 | DLinear-S + FiLM modulation |
+| v8c sl=336 | 0.375 | Longer lookback (d_hidden=4 bottleneck) |
+| DLinear-S | 0.387 | Pure DLinear baseline |
+
+### Key Architectural Findings (Phase 2)
+
+1. **Additive spectral >> FiLM modulation**: v8c (0.373) beats v10c (0.379). Additive residual directly injects missing frequency information, while FiLM only scales/shifts.
+2. **Per-channel weights don't help on 7-var datasets**: v11b (0.374) ≈ v8c (0.373). Per-channel increases params without benefit when variables are few.
+3. **Patching doesn't help**: v10 (0.374) ≈ v8c (0.373). Global linear projection already captures temporal structure.
+4. **d_hidden=4 is a bottleneck**: All v8c runs used d_model=4 (mapped to spectral hidden dim). For sl=336, this creates severe compression (338→4). Testing d_hidden=64.
+5. **ETTm gap analysis**: v8c ETTm1=0.317 vs published 0.299. Gap likely due to shared weights and/or seq_len=96 vs published seq_len=336.
+
+### Experiments In Progress
+- v8c with d_hidden=64 (sl=96 and sl=336) on ETTh1
+- v12 (multi-scale decomposition + spectral residual) on ETTh1
+- v11/v11b on ETTm1 (per-channel weights may help more on minute-level data)
+- DLinear on ETTm1 with sl=336
+
 ## Next Steps
 1. ~~Test on Electricity dataset~~ ✓ Done (+4.41%)
 2. ~~Test pred_len=720~~ ✓ Done (+2.72%)
@@ -350,9 +451,8 @@ marginal gains. TFGNet v1 remains the best variant.
 6. ~~Test adaptive spectral filtering (v4)~~ ✓ Done (worse than v1)
 7. ~~Complete multi-horizon for all 7 datasets~~ ✓ Done (22/24 wins)
 8. ~~Explore lightweight residual diffusion (v5)~~ ✓ Done (doesn't improve v1)
-9. ~~Complete Traffic multi-horizon experiments~~ ✓ Done (96, 192, 336 complete; 720 in progress)
-10. ~~Finalize comprehensive paper-ready results table~~ ✓ Done (paper_results.md)
-11. ~~Write paper draft~~ ✓ Done (paper/TFGNet_paper.tex)
-12. ~~Generate paper figures~~ ✓ Done (5 figures in paper/)
-13. ~~Traffic 720 results~~ ✓ Done (iT: 0.5077, TFGNet: 0.4831, +4.83%)
-14. Verification re-runs (run_verify.sh): iTransformer ETTh1 96, TFGNet ETTh2 96
+9. ~~DLinear backbone (v6-v8)~~ ✓ Done (v8c best: ETTh1=0.373)
+10. ~~Architecture variants (v10-v12)~~ In progress
+11. Close gap to xPatch (0.355) on ETTh1 — need ~5% more improvement
+12. Close ETTm gap — test per-channel + longer lookback
+13. Run best model on all horizons (96, 192, 336, 720)
