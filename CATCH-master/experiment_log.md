@@ -631,3 +631,61 @@ v8c verdict: ≈ DLinear level. Slightly better on ETTm1, slightly worse on ETTm
 8. **Consider fundamentally new approach**: v8c ≈ DLinear, need >5% improvement to beat PatchTST
 8. **Consider fundamentally different approaches** if screening yields no improvement
 8. **Paper contributions**: Adaptive time-freq dual-branch fusion as main novelty
+
+### Phase 3: PatchMLP and Beyond (v24-v31)
+
+**Motivation**: DLinear-based models (v1-v23) have a ceiling at ~0.372 MSE on ETTh1-96.
+Need a stronger backbone to compete with attention-based models like PatchTST (0.370)
+and GFMixer (0.353).
+
+**GFMixer (WWW 2026) analysis**: PatchTST backbone + FAB (Fourier-Aware Attention, ~3%)
++ TGB (Temporal Gradient Block, ~3%). Combined improvement ~6% over PatchTST.
+
+#### ETTh1-96 Results (all v24+ variants):
+
+| Model | MSE | Params | Architecture | Notes |
+|-------|-----|--------|-------------|-------|
+| **v26** | **0.3708** | 62K | PatchMLP + decomp + spectral + gradient | **BEST** |
+| v26+wd | 0.3707 | 62K | v26 with weight_decay=0.01 | Marginal |
+| v26b | 0.3723 | 48K | PatchMLP + spectral (no decomp) | Simpler |
+| v8c | 0.3723 | 22K | DLinear + spectral (prev best) | DLinear ceiling |
+| v29 | 0.3753 | 47K | Multi-scale PatchMLP ps=[12,24,48] | Too few params/scale |
+| v28b | 0.3758 | 65K | PatchMLP + GFMixer-style TGB | TGB not helping |
+| v28 | 0.3811 | 73K | FA-PatchMLP + TGB | FA mixing hurts |
+| v25 | 0.3828 | ~50K | Spectral Extrapolation | Fourier series |
+| v24 (shared) | 0.3842 | ~30K | Multi-Period Routing | Too few params |
+| v27 | 0.3848 | 64K | Frequency-Aware PatchMLP | FiLM overfits |
+| v30b | 0.3852 | 80K | PatchMLP + Cross-Attn fusion | Overfits |
+| v29b | 0.3880 | 39K | Asymmetric multi-scale + spectral router | Underfits |
+| v30 | 0.3916 | 103K | Patch-Attention + Frequency dual-branch | Overfits |
+| v31 | 0.3933 | 62K | Overlapping patches (stride=12) | Compression bottleneck |
+| v24 (per-pos) | 0.3985 | ~60K | Multi-Period Routing per-position | Overfits |
+
+#### v26 Multi-Dataset Sweep (pred_len=96):
+
+| Dataset | v26 MSE | GFMixer | PatchTST | DLinear | vs DLinear | vs PatchTST |
+|---------|---------|---------|----------|---------|------------|-------------|
+| ETTh1 (L=96) | 0.3708 | 0.353 | 0.370 | 0.375 | -1.1% | +0.2% |
+| ETTh2 (L=96) | 0.2992 | 0.270 | 0.274 | 0.289 | +3.5% | +9.3% |
+| ETTm1 (L=336) | 0.2921 | 0.276 | 0.290 | 0.299 | -2.3% | +0.7% |
+| ETTm2 (L=336) | 0.1756 | 0.163 | 0.165 | 0.166 | +5.8% | +6.4% |
+
+#### Key Findings from Phase 3:
+
+1. **PatchMLP > DLinear**: Patch tokenization + MLP mixer captures local temporal
+   patterns that DLinear misses. v26 (0.3708) beats v8c (0.3723) by 0.4%.
+2. **Period-aligned patching critical**: ps=24 aligns with daily period in ETTh data.
+   ps=16 → 0.3804, ps=12 → worse.
+3. **Adding params always hurts**: At L=96 with ~8,500 training samples, any model
+   >62K params overfits. FA-mixing, attention, cross-attention all made things worse.
+4. **Multi-scale has potential**: v29 (0.3753) was close to v26 with fewer params,
+   but needed more params per scale to match.
+5. **TGB doesn't help in CI mode**: Both v26's gradient branch and v28b's improved
+   TGB learned negative/zero scales. Gradient features conflict with PatchMLP output.
+6. **v26 matches PatchTST**: Our MLP-based model at L=96 matches PatchTST's
+   published result at L=336, suggesting high parameter efficiency.
+7. **ETTh2/ETTm2 gap**: v26 is weak on volatile datasets. Fixed MLP mixing can't
+   adapt to different input patterns like attention can.
+
+### Full Benchmark: v26 ETTh × {96,192,336,720} (IN PROGRESS)
+Running complete multi-horizon comparison for paper table.
