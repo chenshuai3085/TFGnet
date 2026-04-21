@@ -521,16 +521,113 @@ Key design rationale:
 - **v19**: Realizes the project's original goal of time-frequency dual-branch fusion. Adaptive gate based on spectral energy distribution decides per-sample how much to trust each branch.
 - **v20**: FiLM modulation: instead of v8c's additive residual (shared scalar scale), generates per-sample gamma/beta from spectral features to modulate DLinear prediction. Addresses v8c's limitation of fixed-scale residual.
 
+### Paper Research (Round 3)
+
+| Paper | Venue | Key Idea | Relevance |
+|-------|-------|----------|-----------|
+| **GFMixer** | WWW 2026 | Decoupled dual-path: Temporal Gradient Block (TGB, captures slopes/curvatures) + Fourier-Aware Attention (FAB, preserves spectral integrity). 37 best results. | Medium: TGB idea (temporal gradients) only marginally helps DLinear (Table 3: 0.462→0.460 on ETTh1 avg). FAB is for attention-based models. |
+| **DTAF** | AAAI 2026 | Dual-branch: Temporal Stabilizing Fusion + Frequency Wave Modeling. Frequency differencing for non-stationarity. | Medium: Validates our dual-branch approach (v19). |
+
+### Critical Finding: Lookback Length Mismatch
+
+**Published baselines use L=336-512 for ETTh datasets**, while our ETTh experiments use L=96. This creates an unfair comparison at longer horizons:
+
+| Dataset-H | v8c (L=96) | DLinear (L=336) | PatchTST (L=336) |
+|-----------|-----------|-----------------|------------------|
+| ETTh1-96 | 0.3723 | 0.375 | 0.370 |
+| ETTh1-192 | 0.4322 | 0.405 | 0.413 |
+| ETTh1-336 | 0.4939 | 0.439 | 0.422 |
+
+v8c is competitive at H=96 but degrades at H=192+ due to insufficient lookback.
+
+**Fair comparison (ETTm datasets, L=336 for both):**
+
+| Dataset-H | v8c | DLinear | PatchTST | vs DLinear | vs PatchTST |
+|-----------|-------|---------|----------|------------|-------------|
+| ETTm1-96 | 0.2952 | 0.299 | 0.290 | **-1.3%** | +1.8% |
+| ETTm1-192 | 0.3322 | 0.335 | 0.332 | **-0.8%** | ~tied |
+| ETTm1-336 | 0.3656 | 0.369 | 0.366 | **-0.9%** | ~tied |
+| ETTm2-96 | 0.1684 | 0.166 | 0.165 | +1.4% | +2.0% |
+| ETTm2-192 | 0.2335 | 0.224 | 0.223 | +4.2% | +4.7% |
+
+Conclusion: With fair lookback, v8c ≈ DLinear (slightly better on ETTm1, worse on ETTm2). Spectral residual provides marginal 0-2% improvement on ETTm1.
+
+Published baseline values from GFMixer Table 1 (WWW 2026, consistent experimental setup).
+
+### v8c Complete Multi-Horizon Results (16/16) ✓
+
+| Dataset | H=96 | H=192 | H=336 | H=720 | Avg |
+|---------|------|-------|-------|-------|-----|
+| ETTh1 (L=96) | 0.3723 | 0.4322 | 0.4939 | 0.5080 | 0.4516 |
+| ETTh2 (L=96) | 0.2891 | 0.3686 | 0.4238 | 0.4202 | 0.3754 |
+| ETTm1 (L=336) | 0.2952 | 0.3322 | 0.3656 | 0.4263 | 0.3548 |
+| ETTm2 (L=336) | 0.1684 | 0.2335 | 0.2838 | 0.3655 | 0.2628 |
+
+**Full comparison with published baselines (ETTm, fair L=336):**
+
+| Method | ETTm1-96 | ETTm1-192 | ETTm1-336 | ETTm1-720 | ETTm2-96 | ETTm2-192 | ETTm2-336 | ETTm2-720 |
+|--------|----------|-----------|-----------|-----------|----------|-----------|-----------|-----------|
+| GFMixer | **0.287** | **0.322** | **0.357** | **0.416** | — | — | — | — |
+| PatchTST | 0.290 | 0.332 | 0.366 | 0.416 | **0.165** | **0.220** | **0.274** | 0.362 |
+| DLinear | 0.299 | 0.335 | 0.369 | 0.425 | 0.166 | 0.223 | 0.274 | **0.362** |
+| v8c | 0.295 | 0.332 | 0.366 | 0.426 | 0.168 | 0.234 | 0.284 | 0.366 |
+
+v8c verdict: ≈ DLinear level. Slightly better on ETTm1, slightly worse on ETTm2. Not competitive with PatchTST/GFMixer.
+
+### Architecture Screening Round 1: v17-v20b (10 epochs, ETTh1-96) ✓
+
+| Rank | Model | Description | MSE (10ep) | vs v8c@20ep |
+|------|-------|-------------|------------|-------------|
+| 1 | **v17** | Spectral Prototype + DLinear | **0.3737** | +0.4% |
+| 2 | v17b | Prototype MoE DLinear | 0.3756 | +0.9% |
+| 3 | v20 | SpectralFiLM DLinear | 0.3877 | +4.1% |
+| 4 | v18b | CtxFilter + SpectralRes | 0.4004 | +7.5% |
+| 5 | v20b | CtxFilter + FiLM | 0.4043 | +8.6% |
+| 6 | v18 | ContextualFilter DLinear | 0.4115 | +10.5% |
+| 7 | v19 | Dual-Branch Adaptive Fusion | 0.4286 | +15.1% |
+
+**Key findings:**
+- Prototype-based (v17, v17b) >> spectral manipulation (v18-v20) >> dual-branch (v19)
+- v17 with only 10 epochs nearly matches v8c at 20 epochs → promising
+- Spectral filtering/modulation approaches all degrade vs simple additive residual
+- More complex spectral processing = worse results (v19 worst)
+- Prototype routing provides genuine benefit: discrete prediction modes > continuous modulation
+
+### Architecture Screening Round 2: v21-v23 + Full Tests ✓
+
+| Rank | Model | Description | MSE (10ep) | vs v8c@20ep |
+|------|-------|-------------|------------|-------------|
+| 1 | v21b | Gradient-Only DLinear (28K) | 0.3832 | +2.9% |
+| 2 | v22 | Multi-Scale Gradient (66K) | 0.3866 | +3.8% |
+| 3 | v21 | Gradient-Spectral DLinear (36K) | 0.3928 | +5.5% |
+| 4 | v23 | Prototype+Gradient (30K) | 0.3993 | +7.3% |
+
+**Full 20-epoch results:**
+- v17: 0.3737 (same as 10ep — converged by epoch 10)
+- v23: 0.3993 (same as 10ep)
+- v8c: 0.3723 (**remains best**)
+
+**Key findings from Round 2:**
+- Gradient branch (v21b) helps but less than spectral residual (v8c)
+- FiLM always hurts: v21 > v21b shows removing FiLM improves gradient model by 1%
+- Multi-scale decomposition routing (v22) ≈ single-scale gradient (v21b)
+- **v23 (prototype + gradient) worse than v17 (prototype alone)** — components interfere, not additive
+- v17 converges at 10 epochs (lr too small beyond epoch 10 with type1 schedule)
+
 ### Experiments In Progress
-- Multi-horizon (96, 192, 336, 720) sweep on all 4 ETT datasets with best v8c settings (7/16 done)
-- New model tests on ETTh1-96: v17, v17b, v18, v18b, v19, v20, v20b (waiting for GPU)
+- ~~Multi-horizon sweep: 16/16~~ ✓ DONE
+- ~~Architecture screening Round 1: v17-v20b~~ ✓ DONE
+- ~~Architecture screening Round 2: v21-v23~~ ✓ DONE (v8c still best)
+- **ETTh L=336 fair comparison**: v8c with seq_len=336 on ETTh1/ETTh2 (RUNNING)
 
 ## Next Steps
 1. ~~Architecture variants (v10-v16)~~ ✓ Done (v8c still best)
 2. ~~d_hidden sweep~~ ✓ Done (64 optimal for sl=96, 32 for sl=336)
 3. ~~Cross-dataset analysis~~ ✓ Done (spectral helps ETTm1 most, ETTh2 not at all)
-4. **Multi-horizon sweep**: Run v8c on all 4 ETT datasets × 4 horizons (IN PROGRESS)
-5. **New architecture tests**: v17-v20b on ETTh1-96 (PENDING GPU)
-6. **If new best found**: Full multi-horizon + multi-dataset evaluation
-7. **Paper contributions**: Adaptive time-freq dual-branch fusion (v19) as main novelty
-6. Consider ensemble or boosting strategies
+4. ~~Multi-horizon sweep~~ ✓ Done (16/16, v8c ≈ DLinear level)
+5. ~~Screening Round 1~~ ✓ Done (v17 best, prototype routing works)
+6. ~~Screening Round 2~~ ✓ Done (gradient doesn't beat spectral, v8c still best)
+7. **ETTh L=336 test**: Fair comparison on ETTh with seq_len=336 (IN PROGRESS)
+8. **Consider fundamentally new approach**: v8c ≈ DLinear, need >5% improvement to beat PatchTST
+8. **Consider fundamentally different approaches** if screening yields no improvement
+8. **Paper contributions**: Adaptive time-freq dual-branch fusion as main novelty
