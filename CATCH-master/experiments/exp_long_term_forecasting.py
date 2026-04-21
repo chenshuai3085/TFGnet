@@ -149,7 +149,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                             loss_mse = criterion(outputs, batch_y)
 
-                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e']:
+                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10']:
                                 # TFGNet_v7/v8/v8b: complex_z is aux_loss (0.0 for v8/v8b)
                                 aux_loss = complex_z
                                 loss = loss_mse + aux_loss
@@ -199,7 +199,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                         loss_mse = criterion(outputs, batch_y)
 
-                        if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e']:
+                        if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10']:
                             aux_loss = complex_z
                             loss = loss_mse + aux_loss
                         elif self.args.model == 'TFGNet_v6':
