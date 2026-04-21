@@ -39,8 +39,18 @@ class Exp_Long_Term_Forecast(Exp_Basic):
         return model_optim
 
     def _select_criterion(self):
-        criterion = nn.MSELoss()
+        if getattr(self.args, 'loss', 'MSE') == 'ATAN_MAE':
+            criterion = nn.L1Loss()
+        else:
+            criterion = nn.MSELoss()
         return criterion
+
+    def _get_atan_weights(self):
+        """Arctangent temporal weighting (xPatch/interPDN-style)."""
+        import math
+        pred_len = self.args.pred_len
+        w = [-1 * math.atan(i + 1) + math.pi / 4 + 1 for i in range(pred_len)]
+        return torch.tensor(w, dtype=torch.float32).unsqueeze(0).unsqueeze(-1)
 
     def vali(self, vali_data, vali_loader, criterion):
         total_loss = []
@@ -80,7 +90,11 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                 pred = outputs.detach().cpu()
                 true = batch_y.detach().cpu()
 
-                loss = criterion(pred, true)
+                if getattr(self.args, 'loss', 'MSE') == 'ATAN_MAE':
+                    atan_w_cpu = self._get_atan_weights()
+                    loss = criterion(pred * atan_w_cpu, true * atan_w_cpu)
+                else:
+                    loss = criterion(pred, true)
 
                 total_loss.append(loss)
         total_loss = np.average(total_loss)
@@ -103,6 +117,9 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
         model_optim = self._select_optimizer()
         criterion = self._select_criterion()
+        use_atan = getattr(self.args, 'loss', 'MSE') == 'ATAN_MAE'
+        if use_atan:
+            atan_w = self._get_atan_weights().to(self.device)
         freq_criterion = frequency_loss(self.args).to(self.device)
 
         if self.args.use_amp:
@@ -147,9 +164,12 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                             outputs = outputs[:, -self.args.pred_len:, f_dim:]
                             batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
 
-                            loss_mse = criterion(outputs, batch_y)
+                            if use_atan:
+                                loss_mse = criterion(outputs * atan_w, batch_y * atan_w)
+                            else:
+                                loss_mse = criterion(outputs, batch_y)
 
-                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10', 'TFGNet_v10b', 'TFGNet_v10c', 'TFGNet_v11', 'TFGNet_v11b', 'TFGNet_dlinear', 'TFGNet_v12', 'TFGNet_v13', 'TFGNet_v14', 'TFGNet_v15', 'TFGNet_v16', 'TFGNet_v17', 'TFGNet_v17b', 'TFGNet_v18', 'TFGNet_v18b', 'TFGNet_v19', 'TFGNet_v20', 'TFGNet_v20b', 'TFGNet_v21', 'TFGNet_v21b', 'TFGNet_v22', 'TFGNet_v23', 'TFGNet_v24', 'TFGNet_v25', 'TFGNet_v26', 'TFGNet_v26b', 'TFGNet_v27', 'TFGNet_v28', 'TFGNet_v28b', 'TFGNet_v29', 'TFGNet_v29b', 'TFGNet_v30', 'TFGNet_v30b', 'TFGNet_v31', 'TFGNet_v32', 'TFGNet_v33', 'TFGNet_v33b', 'TFGNet_v34', 'TFGNet_v35', 'TFGNet_v33c']:
+                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10', 'TFGNet_v10b', 'TFGNet_v10c', 'TFGNet_v11', 'TFGNet_v11b', 'TFGNet_dlinear', 'TFGNet_v12', 'TFGNet_v13', 'TFGNet_v14', 'TFGNet_v15', 'TFGNet_v16', 'TFGNet_v17', 'TFGNet_v17b', 'TFGNet_v18', 'TFGNet_v18b', 'TFGNet_v19', 'TFGNet_v20', 'TFGNet_v20b', 'TFGNet_v21', 'TFGNet_v21b', 'TFGNet_v22', 'TFGNet_v23', 'TFGNet_v24', 'TFGNet_v25', 'TFGNet_v26', 'TFGNet_v26b', 'TFGNet_v27', 'TFGNet_v28', 'TFGNet_v28b', 'TFGNet_v29', 'TFGNet_v29b', 'TFGNet_v30', 'TFGNet_v30b', 'TFGNet_v31', 'TFGNet_v32', 'TFGNet_v33', 'TFGNet_v33b', 'TFGNet_v34', 'TFGNet_v35', 'TFGNet_v33c', 'TFGNet_v36', 'TFGNet_v37']:
                                 aux_loss = complex_z
                                 loss = loss_mse + aux_loss
                             elif self.args.model == 'TFGNet_v6':
@@ -196,9 +216,12 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                         outputs = outputs[:, -self.args.pred_len:, f_dim:]
                         batch_y = batch_y[:, -self.args.pred_len:, f_dim:].to(self.device)
 
-                        loss_mse = criterion(outputs, batch_y)
+                        if use_atan:
+                            loss_mse = criterion(outputs * atan_w, batch_y * atan_w)
+                        else:
+                            loss_mse = criterion(outputs, batch_y)
 
-                        if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10', 'TFGNet_v10b', 'TFGNet_v10c', 'TFGNet_v11', 'TFGNet_v11b', 'TFGNet_dlinear', 'TFGNet_v12', 'TFGNet_v13', 'TFGNet_v14', 'TFGNet_v15', 'TFGNet_v16', 'TFGNet_v17', 'TFGNet_v17b', 'TFGNet_v18', 'TFGNet_v18b', 'TFGNet_v19', 'TFGNet_v20', 'TFGNet_v20b', 'TFGNet_v21', 'TFGNet_v21b', 'TFGNet_v22', 'TFGNet_v23', 'TFGNet_v24', 'TFGNet_v25', 'TFGNet_v26', 'TFGNet_v26b', 'TFGNet_v27', 'TFGNet_v28', 'TFGNet_v28b', 'TFGNet_v29', 'TFGNet_v29b', 'TFGNet_v30', 'TFGNet_v30b', 'TFGNet_v31', 'TFGNet_v32', 'TFGNet_v33', 'TFGNet_v33b', 'TFGNet_v34', 'TFGNet_v35', 'TFGNet_v33c']:
+                        if self.args.model.startswith('TFGNet_v') and self.args.model not in ['TFGNet_v2', 'TFGNet_v3', 'TFGNet_v4', 'TFGNet_v5', 'TFGNet_v6']:
                             aux_loss = complex_z
                             loss = loss_mse + aux_loss
                         elif self.args.model == 'TFGNet_v6':
