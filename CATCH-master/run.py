@@ -110,6 +110,11 @@ if __name__ == '__main__':
     parser.add_argument('--use_prob', type=int, default=1, help='use probabilistic output head (1=yes, 0=no)')
     parser.add_argument('--lambda_prob', type=float, default=0.1, help='weight for Gaussian NLL loss')
 
+    # TFGNet v7
+    parser.add_argument('--lambda_recon', type=float, default=0.1, help='weight for reconstruction loss')
+    parser.add_argument('--lambda_align', type=float, default=0.05, help='weight for alignment loss')
+    parser.add_argument('--lambda_vq', type=float, default=0.1, help='weight for VQ commitment loss')
+
     args = parser.parse_args()
     args.use_gpu = True if torch.cuda.is_available() and args.use_gpu else False
 

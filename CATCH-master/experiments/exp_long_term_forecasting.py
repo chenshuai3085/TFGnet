@@ -144,7 +144,11 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                             loss_mse = criterion(outputs, batch_y)
 
-                            if self.args.model == 'TFGNet_v6':
+                            if self.args.model == 'TFGNet_v7':
+                                # TFGNet_v7: complex_z is aux_loss (recon + align + vq)
+                                aux_loss = complex_z
+                                loss = loss_mse + aux_loss
+                            elif self.args.model == 'TFGNet_v6':
                                 # TFGNet_v6: complex_z is log_var for probabilistic loss
                                 log_var = complex_z
                                 lambda_prob = getattr(self.args, 'lambda_prob', 0.1)
@@ -190,7 +194,10 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                         loss_mse = criterion(outputs, batch_y)
 
-                        if self.args.model == 'TFGNet_v6':
+                        if self.args.model == 'TFGNet_v7':
+                            aux_loss = complex_z
+                            loss = loss_mse + aux_loss
+                        elif self.args.model == 'TFGNet_v6':
                             log_var = complex_z
                             lambda_prob = getattr(self.args, 'lambda_prob', 0.1)
                             if lambda_prob > 0:
