@@ -30,7 +30,12 @@ class Exp_Long_Term_Forecast(Exp_Basic):
         return data_set, data_loader
 
     def _select_optimizer(self):
-        model_optim = optim.Adam(self.model.parameters(), lr=self.args.learning_rate)
+        use_adamw = getattr(self.args, 'use_adamw', False)
+        weight_decay = getattr(self.args, 'weight_decay', 0.0)
+        if use_adamw or weight_decay > 0:
+            model_optim = optim.AdamW(self.model.parameters(), lr=self.args.learning_rate, weight_decay=weight_decay)
+        else:
+            model_optim = optim.Adam(self.model.parameters(), lr=self.args.learning_rate)
         return model_optim
 
     def _select_criterion(self):
@@ -144,8 +149,8 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                             loss_mse = criterion(outputs, batch_y)
 
-                            if self.args.model == 'TFGNet_v7':
-                                # TFGNet_v7: complex_z is aux_loss (recon + align + vq)
+                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e']:
+                                # TFGNet_v7/v8/v8b: complex_z is aux_loss (0.0 for v8/v8b)
                                 aux_loss = complex_z
                                 loss = loss_mse + aux_loss
                             elif self.args.model == 'TFGNet_v6':
@@ -194,7 +199,7 @@ class Exp_Long_Term_Forecast(Exp_Basic):
 
                         loss_mse = criterion(outputs, batch_y)
 
-                        if self.args.model == 'TFGNet_v7':
+                        if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e']:
                             aux_loss = complex_z
                             loss = loss_mse + aux_loss
                         elif self.args.model == 'TFGNet_v6':
@@ -233,12 +238,18 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                     iter_count = 0
                     time_now = time.time()
 
+                max_norm = getattr(self.args, 'max_norm', 0.0)
                 if self.args.use_amp:
                     scaler.scale(loss).backward()
+                    if max_norm > 0:
+                        scaler.unscale_(model_optim)
+                        torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm)
                     scaler.step(model_optim)
                     scaler.update()
                 else:
                     loss.backward()
+                    if max_norm > 0:
+                        torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm)
                     model_optim.step()
 
             print("Epoch: {} cost time: {}".format(epoch + 1, time.time() - epoch_time))

@@ -110,6 +110,11 @@ if __name__ == '__main__':
     parser.add_argument('--use_prob', type=int, default=1, help='use probabilistic output head (1=yes, 0=no)')
     parser.add_argument('--lambda_prob', type=float, default=0.1, help='weight for Gaussian NLL loss')
 
+    # Training improvements
+    parser.add_argument('--use_adamw', action='store_true', help='use AdamW optimizer instead of Adam')
+    parser.add_argument('--weight_decay', type=float, default=0.0, help='weight decay for AdamW')
+    parser.add_argument('--max_norm', type=float, default=0.0, help='gradient clipping max norm (0=disabled)')
+
     # TFGNet v7
     parser.add_argument('--lambda_recon', type=float, default=0.1, help='weight for reconstruction loss')
     parser.add_argument('--lambda_align', type=float, default=0.05, help='weight for alignment loss')
