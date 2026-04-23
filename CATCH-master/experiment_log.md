@@ -1390,7 +1390,12 @@ Architecture: v46 + GTR-inspired Global Cycle Retriever (ICLR 2026 paper).
 
 ### v51: Simplified v46 (No TGB, No 2x EIA multiplier)
 - Remove TGB and EIA's 2x energy preservation multiplier
-- **Result:** ETTh1-96 = 0.374 (+3.6%). TGB and 2x multiplier are essential.
+- Also tested with AdamW + weight_decay=0.01
+- **Result:** All horizons worse. Weight decay has no effect.
+| Variant | ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|---------|----------|-----------|-----------|-----------|
+| v51 base | 0.374 (+3.6%) | 0.403 (+0.2%) | 0.426 (+0.2%) | 0.455 (+4.4%) |
+| v51 + wd | 0.374 (+3.6%) | 0.403 (+0.2%) | 0.426 (+0.2%) | 0.454 (+4.1%) |
 
 ### Key Learnings from Phase 9:
 1. v46 is at a local optimum — every modification hurts
@@ -1411,3 +1416,27 @@ Architecture: v46 + GTR-inspired Global Cycle Retriever (ICLR 2026 paper).
    can be resolved with permutation-equivariant design.
 3. **ReCast (AAAI 2026)**: Reliability-aware Codebook. Dual-path (quantization + residual)
    forecasting with incrementally updated codebook. Best in 12/16 metrics.
+
+### Critical Discovery: Degenerate Frequency Disentangler
+Analysis of v46 trained checkpoints revealed the learnable FrequencyDisentangler
+sends only **1.5-2.8%** of signal energy to trend across all horizons:
+- pred=96: trend_ratio=1.5%, freq_gate(ReIm)=0.485, eia_beta(trend)=0.480, tgb_scale=0.199
+- pred=192: trend_ratio=2.8%, freq_gate(ReIm)=0.496, eia_beta(trend)=0.482, tgb_scale=0.189
+- pred=336: trend_ratio=2.8%, freq_gate(ReIm)=0.496, eia_beta(trend)=0.482, tgb_scale=0.189
+- pred=720: trend_ratio=2.8%, freq_gate(ReIm)=0.499, eia_beta(trend)=0.493, tgb_scale=0.164
+
+**Implication:** PatchMLP (~60K params) processes near-zero signal. The model has
+degenerated into a single-branch freq-domain model. This explains why:
+- We beat xPatch at long horizons (720) — pure freq excels there
+- We lose at mid-horizons (192/336) — missing trend information hurts
+
+## Phase 10: Forced Dual-Path Decomposition (v52+)
+
+### v52: SMA Decomposition
+- Replace learnable FrequencyDisentangler with fixed Simple Moving Average
+- trend = SMA(x, kernel_size=moving_avg), seasonal = x - trend
+- PatchMLP + linear residual on actual trend signal
+- Freq branch (ReIm + FreqExtrap) on seasonal via FFT
+- Keep TGB, EIA 2x fusion
+- **Hypothesis:** Forcing meaningful trend signal to PatchMLP will improve mid-horizons
+- **Running...**
