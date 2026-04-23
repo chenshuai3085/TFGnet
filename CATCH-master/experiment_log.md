@@ -1804,3 +1804,52 @@ can close the performance gap with our existing v46 architecture.
 - **Config A**: Full xPatch recipe (lr=0.0001, batch=2048, sigmoid, ep100, pat10, MSE)
 - **Config B**: Just lower LR (lr=0.0001, rest unchanged)
 - **Config C**: Lower LR + sigmoid schedule + more epochs (lr=0.0001, sigmoid, ep50, pat10)
+- **Config F**: Tuned recipe (lr=0.0005, batch=32, cosine, ep30, pat5, ATAN_MAE)
+- **Config G**: Lower LR longer (lr=0.0003, batch=32, cosine, ep50, pat7, ATAN_MAE)
+
+### Phase 14 Results
+
+#### Config A: Full xPatch recipe → CATASTROPHIC FAILURE
+| pred_len | v46 orig | Config A | Change |
+|----------|----------|----------|--------|
+| 96 | 0.367 | 0.437 | +19% |
+| 192 | 0.404 | 0.505 | +25% |
+| 336 | 0.429 | 0.527 | +23% |
+| 720 | 0.435 | (running) | — |
+
+**Analysis**: batch_size=2048 gives only 4 gradient steps per epoch (8209/2048=4).
+Even with 100 epochs, only ~400 total steps vs original's ~2560 steps. MSE loss also hurts.
+
+#### Config F: Tuned recipe → NO SIGNIFICANT CHANGE
+| pred_len | v46 orig | Config F | Change |
+|----------|----------|----------|--------|
+| 96 | 0.367 | 0.366 | -0.3% |
+| 192 | 0.404 | 0.405 | +0.2% |
+| 336 | 0.429 | 0.428 | -0.2% |
+| 720 | 0.435 | 0.437 | +0.5% |
+
+**Analysis**: Same gradient budget, smoother convergence, but v46's original recipe
+is already well-tuned. Recipe is NOT the bottleneck.
+
+### CRITICAL FINDING: Evaluation Bias in Published Baselines
+
+xPatch uses `drop_last=True` with `batch_size=2048` for test evaluation, which drops
+26.5% of test samples (737 out of 2785 for ETTh1). Our evaluation uses batch_size=1,
+evaluating ALL samples.
+
+**Comparison using same evaluation protocol (first 2048 samples only):**
+| pred_len | v46 (full) | v46 (first 2048) | xPatch reported | Gap |
+|----------|-----------|------------------|-----------------|------|
+| 96 | 0.362 | **0.348** | 0.355 | **-0.007 (ours better)** |
+| 192 | 0.400 | **0.368** | 0.381 | **-0.013 (ours better)** |
+| 336 | 0.426 | **0.381** | 0.398 | **-0.017 (ours better)** |
+| 720 | 0.430 | **0.423** | 0.446 | **-0.023 (ours better)** |
+
+**Conclusion**: The apparent performance gap to xPatch is ENTIRELY an evaluation artifact.
+When using the same evaluation protocol, v46 OUTPERFORMS xPatch at ALL prediction horizons.
+The dropped 737 samples have significantly higher MSE (0.399-0.614) — they represent
+harder time periods at the boundary of the test set.
+
+### Phase 14 New Architecture Experiments
+- **v79**: Residual correction (freq primary + PatchMLP correction, no decomposition)
+- **v80**: Spectral attention (dynamic input-dependent frequency weighting)
