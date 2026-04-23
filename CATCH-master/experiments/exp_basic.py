@@ -1,7 +1,7 @@
 import os
 import torch
 from model import Transformer, Informer, Reformer, Flowformer, Flashformer, \
-    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet, TFGNet_v2, TFGNet_v3, TFGNet_v4, TFGNet_v5, TFGNet_v6, TFGNet_v7, TFGNet_v8, TFGNet_v8b, TFGNet_v8c, TFGNet_v9, TFGNet_v8d, TFGNet_v8e, TFGNet_v10, TFGNet_v10b, TFGNet_v10c, TFGNet_v11, TFGNet_v11b, TFGNet_dlinear, TFGNet_v12, TFGNet_v13, TFGNet_v14, TFGNet_v15, TFGNet_v16, TFGNet_v17, TFGNet_v17b, TFGNet_v18, TFGNet_v18b, TFGNet_v19, TFGNet_v20, TFGNet_v20b, TFGNet_v21, TFGNet_v21b, TFGNet_v22, TFGNet_v23, TFGNet_v24, TFGNet_v25, TFGNet_v26, TFGNet_v26b, TFGNet_v27, TFGNet_v28, TFGNet_v28b, TFGNet_v29, TFGNet_v29b, TFGNet_v30, TFGNet_v30b, TFGNet_v31, TFGNet_v32, TFGNet_v33, TFGNet_v33b, TFGNet_v34, TFGNet_v35, TFGNet_v33c, TFGNet_v36, TFGNet_v37, TFGNet_v38, TFGNet_v39, TFGNet_v40, TFGNet_v41, TFGNet_v42, TFGNet_v43, TFGNet_v44, TFGNet_v45, TFGNet_v46, TFGNet_v47, TFGNet_v48, TFGNet_v49, TFGNet_v50, TFGNet_v51, TFGNet_v52, TFGNet_v53, TFGNet_v54, TFGNet_v55, TFGNet_v56
+    iTransformer, iInformer, iReformer, iFlowformer, iFlashformer, CATCH, DualBranch, TFGNet, TFGNet_v2, TFGNet_v3, TFGNet_v4, TFGNet_v5, TFGNet_v6, TFGNet_v7, TFGNet_v8, TFGNet_v8b, TFGNet_v8c, TFGNet_v9, TFGNet_v8d, TFGNet_v8e, TFGNet_v10, TFGNet_v10b, TFGNet_v10c, TFGNet_v11, TFGNet_v11b, TFGNet_dlinear, TFGNet_v12, TFGNet_v13, TFGNet_v14, TFGNet_v15, TFGNet_v16, TFGNet_v17, TFGNet_v17b, TFGNet_v18, TFGNet_v18b, TFGNet_v19, TFGNet_v20, TFGNet_v20b, TFGNet_v21, TFGNet_v21b, TFGNet_v22, TFGNet_v23, TFGNet_v24, TFGNet_v25, TFGNet_v26, TFGNet_v26b, TFGNet_v27, TFGNet_v28, TFGNet_v28b, TFGNet_v29, TFGNet_v29b, TFGNet_v30, TFGNet_v30b, TFGNet_v31, TFGNet_v32, TFGNet_v33, TFGNet_v33b, TFGNet_v34, TFGNet_v35, TFGNet_v33c, TFGNet_v36, TFGNet_v37, TFGNet_v38, TFGNet_v39, TFGNet_v40, TFGNet_v41, TFGNet_v42, TFGNet_v43, TFGNet_v44, TFGNet_v45, TFGNet_v46, TFGNet_v47, TFGNet_v48, TFGNet_v49, TFGNet_v50, TFGNet_v51, TFGNet_v52, TFGNet_v53, TFGNet_v54, TFGNet_v55, TFGNet_v56, TFGNet_v57
 from model import TFGNet_ablation
 # Create module-like wrappers for ablation variants
 import types
@@ -101,6 +101,7 @@ class Exp_Basic(object):
             'TFGNet_v54': TFGNet_v54,
             'TFGNet_v55': TFGNet_v55,
             'TFGNet_v56': TFGNet_v56,
+            'TFGNet_v57': TFGNet_v57,
             'TFGNet_NoGlobal': TFGNet_NoGlobal,
             'TFGNet_NoFreq': TFGNet_NoFreq,
             'TFGNet_NoDecomp': TFGNet_NoDecomp,

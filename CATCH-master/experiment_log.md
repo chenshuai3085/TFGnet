@@ -1432,11 +1432,51 @@ degenerated into a single-branch freq-domain model. This explains why:
 
 ## Phase 10: Forced Dual-Path Decomposition (v52+)
 
-### v52: SMA Decomposition
-- Replace learnable FrequencyDisentangler with fixed Simple Moving Average
-- trend = SMA(x, kernel_size=moving_avg), seasonal = x - trend
-- PatchMLP + linear residual on actual trend signal
-- Freq branch (ReIm + FreqExtrap) on seasonal via FFT
-- Keep TGB, EIA 2x fusion
-- **Hypothesis:** Forcing meaningful trend signal to PatchMLP will improve mid-horizons
+### v52: Causal SMA Decomposition
+- Replace FrequencyDisentangler with causal (left-padded) moving average
+- **Result:** Slightly worse than v46 across all horizons.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.364 (+0.8%) | 0.410 (+2.0%) | 0.424 (-0.2%) | 0.438 (+0.5%) |
+
+### v53: Symmetric SMA Decomposition (DLinear-style)
+- Symmetric (both-side padded) moving average, like DLinear
+- **Result:** Marginal improvement over v52 causal, still worse than v46.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.364 (+0.8%) | 0.406 (+1.0%) | 0.426 (+0.2%) | 0.437 (+0.2%) |
+
+### v54: Simple Linear Trend + Freq Seasonal
+- Remove PatchMLP entirely, just Linear(seq_len → pred_len) for trend
+- **Result:** Worse. PatchMLP is needed even for near-zero trend signal.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.366 (+1.4%) | 0.407 (+1.2%) | 0.431 (+1.4%) | 0.441 (+1.1%) |
+
+### v55: Multi-Scale Patching + Latent Decomposition (PatchMLP-inspired)
+- Multi-scale patch embedding at sizes [8, 16, 24], decompose in latent space
+- Three-way fusion: latent trend + latent seasonal + freq branch
+- **Result:** Matches v46 at 96/336, worse at 192. Latent decomposition is neutral.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.361 (=) | 0.408 (+1.5%) | 0.425 (=) | 0.437 (+0.2%) |
+
+### v56: Wider+Deeper ReIm Block (no bottleneck)
+- 3-layer ReIm MLP with adaptive hidden dim, residual connection
+- **Hypothesis:** ReIm bottleneck (169→64→97) loses mid-freq information
 - **Running...**
+
+### v57: Weak Seasonal Recovery via AZCF (MDMLP-EIA inspired)
+- Add time-domain weak seasonal MLP to capture signals lost by freq processing
+- AZCF: y_seasonal = y_strong + alpha * y_weak (alpha init=0)
+- Zero init means model starts from exact v46 behavior
+- **Queued**
+
+### Papers read this phase:
+1. **PatchMLP (AAAI 2025)**: Multi-scale patch embedding + latent-space decomposition
+   (AvgPool on embeddings, not raw data). Ablation shows latent decomp > raw decomp.
+   Cross-variable interaction via dot product. seq_len=96 results.
+2. **MDMLP-EIA (AAAI 2026)**: Adaptive fused dual-domain seasonal MLP + EIA.
+   Key insights: (a) freq processing loses weak seasonal signals,
+   (b) AZCF (adaptive zero-initialized channel fusion) recovers them,
+   (c) DCA scales neuron count with √C. Code: github.com/zh1985csuccsu/MDMLP-EIA
