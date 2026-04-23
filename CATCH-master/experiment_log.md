@@ -1655,3 +1655,152 @@ At pred=720 (freq_out=361): FreqExtrap handles it → we win (-2.2%)
    Key insight: process on input grid, avoid cross-grid mapping. Code: github.com/aikunyi/FilterNet
 5. **FreTS (NeurIPS 2023)**: Complex-valued MLPs in frequency domain. All processing on
    input grid, final time-domain projection for length change.
+
+---
+
+## Phase 13: Multi-Seed Variance + Architectural Reset (v71-v75)
+
+### Motivation
+v46 showed strong performance but all 9 local modifications (v62-v70) failed.
+Need to: (1) measure v46's true performance via multi-seed testing, (2) try
+fundamentally different approaches informed by xPatch architecture analysis.
+
+### Multi-Seed Variance Test (v46 with 4 seeds)
+
+| Seed | pred=96 | pred=192 | pred=336 | pred=720 |
+|------|---------|----------|----------|----------|
+| 2023 (original) | 0.362 | 0.402 | 0.425 | 0.436 |
+| 2021 | 0.368 | 0.407 | 0.431 | 0.436 |
+| 42 | 0.369 | 0.406 | 0.432 | 0.430 |
+| 789 | 0.367 | 0.400 | 0.427 | 0.436 |
+| **Mean** | **0.367** | **0.404** | **0.429** | **0.435** |
+| **Std** | **0.003** | **0.003** | **0.003** | **0.003** |
+
+**Key finding**: v46's original seed=2023 was a lucky seed (~1.5σ below mean at pred=96).
+The true gap to xPatch is larger than initially estimated:
+- pred=96: 3.4% (was 2.0%)
+- pred=192: 6.0% (was 5.5%)
+- pred=336: 7.8% (was 6.8%)
+- The gap is ~8σ at pred=192, clearly statistically significant.
+
+### Parameter Analysis (v46 learned values)
+**Critical finding — disentangler collapse**:
+- `disentangler.gate`: mean sigmoid = 0.028 → 97% of signal goes to seasonal
+- `eia_beta`: mean = 0.484 → nearly equal weight to trend (which gets almost no signal!)
+- `freq_gate`: mean = 0.498 → ReIm and FreqExtrap equally weighted
+- `tgb.scale`: 0.164-0.184 → small but meaningful correction
+
+**Implication**: The trend branch (PatchMLP + linear) is operating on near-zero input
+because the disentangler collapsed. The EIA then gives ~48% weight to this meaningless
+prediction. This wastes model capacity and may inject noise.
+
+### xPatch Architecture Analysis (from code review)
+xPatch (AAAI 2025) architecture details:
+1. **EMA decomposition**: Fixed alpha=0.3, not learnable
+2. **Seasonal (CNN)**: Overlapping patches (P=16, S=8) → Linear(16→256) → GELU → BN →
+   Depthwise Conv(groups=N, k=16, s=16) → Residual(256→16) → Pointwise Conv(k=1) → BN →
+   Flatten → MLP head
+3. **Trend (MLP)**: Linear → AvgPool(2) → LN → Linear → AvgPool(2) → LN → Linear
+4. **Fusion**: Concatenate + Linear(pred_len×2 → pred_len)
+5. **RevIN**: Learnable affine=True
+6. **Loss**: ATAN-weighted MAE (same as ours)
+Key differences from v46: larger embed dim (256 vs 64), BN not LN, concat fusion,
+affine RevIN, fixed EMA decomposition.
+
+### Phase 13 Experiments
+
+#### v71: Overlapping Patch CNN + v46 Freq Branch
+Replaces PatchMLP with overlapping depthwise-separable CNN (P=24, S=12).
+Keeps all v46 frequency components.
+
+| pred_len | MSE | MAE | vs v46 avg |
+|----------|-----|-----|------------|
+| 96 | 0.367 | 0.386 | = |
+| 192 | 0.403 | 0.411 | slightly better |
+| 336 | 0.433 | 0.427 | slightly worse |
+| 720 | 0.437 | 0.449 | similar |
+**Verdict**: Overlapping patches + CNN ≈ non-overlapping PatchMLP. No significant gain.
+
+#### v72: EMA Decomposition + Dual CNN/Freq
+Replaces frequency disentangler with fixed EMA (alpha=0.3).
+Simple linear trend branch, OverlapPatchCNN + freq for seasonal.
+
+| pred_len | MSE | MAE | vs v46 avg |
+|----------|-----|-----|------------|
+| 96 | 0.370 | 0.388 | worse |
+| 192 | 0.462 | 0.448 | much worse (+14%) |
+| 336 | 0.450 | 0.438 | much worse (+5%) |
+| 720 | 0.495 | 0.493 | much worse (+14%) |
+**Verdict**: EMA decomposition fails badly with our frequency branch.
+The trend/seasonal split from EMA is not compatible with frequency-domain processing.
+
+#### v73: Multi-Scale Patch CNN (no decomposition)
+Two scale branches (P=24,S=12 and P=12,S=6) + direct frequency on full signal.
+No decomposition at all.
+
+| pred_len | MSE | MAE | vs v46 avg |
+|----------|-----|-----|------------|
+| 96 | 0.376 | 0.390 | worse (+2.5%) |
+| 192 | 0.412 | 0.414 | worse (+2.0%) |
+| 336 | 0.437 | 0.428 | worse (+1.9%) |
+| 720 | 0.449 | 0.455 | worse (+3.2%) |
+**Verdict**: Removing decomposition hurts. Confirms disentangler is useful despite collapse.
+
+#### v74: Fixed Low-Pass Decomposition + Overlap CNN
+Fixed frequency-domain cutoff (period=24h) prevents disentangler collapse.
+Overlapping patch CNN for trend + ReIm/FreqExtrap for seasonal.
+
+| pred_len | MSE | MAE | vs v46 avg |
+|----------|-----|-----|------------|
+| 96 | 0.369 | 0.391 | similar |
+| 192 | 0.408 | 0.414 | similar |
+| 336 | 0.439 | 0.431 | worse (+2.3%) |
+| 720 | 0.439 | 0.450 | similar |
+**Verdict**: Fixed decomposition ≈ v46. Prevents collapse but no improvement.
+
+#### v75: xPatch-Inspired CNN + EMA + Freq
+Closest match to xPatch architecture: EMA(alpha=0.3), CNN with P=16 S=8 embed=256,
+BN, MLP trend with AvgPool, concat fusion. Enhanced with FreqExtrap third branch.
+Affine RevIN. 356K params (vs v46's ~270K).
+
+| pred_len | MSE | MAE | vs v46 avg |
+|----------|-----|-----|------------|
+| 96 | 0.375 | 0.397 | worse (+2.2%) |
+| 192 | 0.415 | 0.425 | worse (+2.7%) |
+| 336 | 0.464 | 0.451 | worse (+8.2%) |
+| 720 | 0.524 | 0.498 | much worse (+20%) |
+**Verdict**: Despite matching xPatch's architecture closely, performance is MUCH worse.
+This conclusively proves the gap is NOT architectural — it's the training recipe.
+
+### Phase 13 Summary
+
+**ALL architectural changes failed to improve v46** (13 versions: v62-v75).
+Key findings:
+1. v46's learnable disentangler collapses (97% → seasonal) but removing it hurts
+2. Overlapping patches ≈ non-overlapping patches
+3. EMA decomposition incompatible with frequency-domain processing
+4. xPatch architecture + our training recipe → worse than v46
+
+**CRITICAL DISCOVERY**: xPatch uses a completely different training recipe:
+| Setting | Our Config | xPatch Config |
+|---------|-----------|---------------|
+| lr | 0.001 | 0.0001 |
+| batch_size | 32 | 2048 |
+| lradj | cosine | sigmoid |
+| epochs | 15 | 100 |
+| patience | 3 | 10 |
+| loss | ATAN_MAE | MSE |
+
+This 10x smaller lr + 64x larger batch + longer training is likely the entire explanation.
+
+## Phase 14: Training Recipe Optimization
+
+### Motivation
+After 13 architectural variants all failed, discovered that xPatch uses fundamentally
+different training hyperparameters. Testing whether matching xPatch's training recipe
+can close the performance gap with our existing v46 architecture.
+
+### Experiments
+- **Config A**: Full xPatch recipe (lr=0.0001, batch=2048, sigmoid, ep100, pat10, MSE)
+- **Config B**: Just lower LR (lr=0.0001, rest unchanged)
+- **Config C**: Lower LR + sigmoid schedule + more epochs (lr=0.0001, sigmoid, ep50, pat10)

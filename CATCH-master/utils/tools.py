@@ -49,6 +49,13 @@ def adjust_learning_rate(optimizer, epoch, args):
         k = 10.0 / total_epochs
         lr = args.learning_rate / (1.0 + math.exp(k * (epoch - mid)))
         lr_adjust = {epoch: lr}
+    elif args.lradj == 'xpatch_sigmoid':
+        import numpy as np
+        k = 0.5
+        s = 10
+        w = 10
+        lr = args.learning_rate / (1 + np.exp(-k * (epoch - w))) - args.learning_rate / (1 + np.exp(-k/s * (epoch - w*s)))
+        lr_adjust = {epoch: max(lr, 1e-8)}
     else:
         return
     if epoch in lr_adjust.keys():
