@@ -1,0 +1,466 @@
+=== v38 MSE loss ===
+=== ETTh1 pred=96 MSE ===
+Args in experiment:
+Namespace(is_training=1, model_id='ETTh1_96_96_v38_mse', model='TFGNet_v38', data='ETTh1', root_path='./data/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=96, label_len=48, pred_len=96, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=24, e_layers=3, d_layers=1, d_ff=256, moving_avg=49, factor=3, distil=True, dropout=0.1, embed='timeF', activation='gelu', output_attention=True, do_predict=False, num_workers=10, itr=1, train_epochs=15, batch_size=32, patience=3, learning_rate=0.001, des='v38_mse', loss='MSE', lradj='cosine', use_amp=True, use_gpu=True, gpu=0, use_multi_gpu=False, devices='0,1,2,3', exp_name='MTSF', channel_independence=False, inverse=False, class_strategy='projection', target_root_path='./data/', target_data_path='ETTh1.csv', efficient_training=False, use_norm=True, partial_start_index=0, c_in=7, affine=0, subtract_last=0, patch_size=16, patch_stride=8, cf_dim=64, head_dim=64, head_dropout=0.1, individual=0, regular_lambda=0.5, temperature=0.07, auxi_lambda=0.005, n_prototypes=32, use_prob=1, lambda_prob=0.1, use_adamw=False, weight_decay=0.0, max_norm=0.0, lambda_recon=0.1, lambda_align=0.05, lambda_vq=0.1)
+Use GPU: cuda:0
+>>>>>>>start training : ETTh1_96_96_v38_mse_TFGNet_v38_ETTh1_M_ft96_sl48_ll96_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_mse_projection_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 8449
+val 2785
+test 2785
+	iters: 100, epoch: 1 | loss: 0.3876958
+	speed: 0.0079s/iter; left time: 30.3241s
+	iters: 200, epoch: 1 | loss: 0.3641526
+	speed: 0.0052s/iter; left time: 19.5230s
+Epoch: 1 cost time: 1.64188551902771
+Epoch: 1, Steps: 264 | Train Loss: 0.3876632 Vali Loss: 0.7184555 Test Loss: 0.3872943
+Validation loss decreased (inf --> 0.718455).  Saving model ...
+Updating learning rate to 0.001
+	iters: 100, epoch: 2 | loss: 0.3654248
+	speed: 0.0713s/iter; left time: 256.4345s
+	iters: 200, epoch: 2 | loss: 0.3662376
+	speed: 0.0051s/iter; left time: 17.9370s
+Epoch: 2 cost time: 1.532379388809204
+Epoch: 2, Steps: 264 | Train Loss: 0.3584416 Vali Loss: 0.7084471 Test Loss: 0.3842959
+Validation loss decreased (0.718455 --> 0.708447).  Saving model ...
+Updating learning rate to 0.0009875893165300026
+	iters: 100, epoch: 3 | loss: 0.4182812
+	speed: 0.0704s/iter; left time: 234.7283s
+	iters: 200, epoch: 3 | loss: 0.3744086
+	speed: 0.0050s/iter; left time: 16.3043s
+Epoch: 3 cost time: 1.5253291130065918
+Epoch: 3, Steps: 264 | Train Loss: 0.3531117 Vali Loss: 0.6956082 Test Loss: 0.3813993
+Validation loss decreased (0.708447 --> 0.695608).  Saving model ...
+Updating learning rate to 0.0009509795896116975
+	iters: 100, epoch: 4 | loss: 0.3551147
+	speed: 0.0711s/iter; left time: 218.1761s
+	iters: 200, epoch: 4 | loss: 0.3107745
+	speed: 0.0053s/iter; left time: 15.8562s
+Epoch: 4 cost time: 1.5898480415344238
+Epoch: 4, Steps: 264 | Train Loss: 0.3479856 Vali Loss: 0.6977623 Test Loss: 0.3766200
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0008920065838216748
+	iters: 100, epoch: 5 | loss: 0.3983348
+	speed: 0.0726s/iter; left time: 203.5620s
+	iters: 200, epoch: 5 | loss: 0.3130614
+	speed: 0.0054s/iter; left time: 14.5987s
+Epoch: 5 cost time: 1.5690386295318604
+Epoch: 5, Steps: 264 | Train Loss: 0.3427802 Vali Loss: 0.6957955 Test Loss: 0.3744931
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.0008136274519200731
+	iters: 100, epoch: 6 | loss: 0.3343123
+	speed: 0.0704s/iter; left time: 178.7812s
+	iters: 200, epoch: 6 | loss: 0.3440872
+	speed: 0.0050s/iter; left time: 12.2015s
+Epoch: 6 cost time: 1.5332965850830078
+Epoch: 6, Steps: 264 | Train Loss: 0.3386557 Vali Loss: 0.6936849 Test Loss: 0.3722267
+Validation loss decreased (0.695608 --> 0.693685).  Saving model ...
+Updating learning rate to 0.0007197724508631912
+	iters: 100, epoch: 7 | loss: 0.3322864
+	speed: 0.0708s/iter; left time: 161.1510s
+	iters: 200, epoch: 7 | loss: 0.3260962
+	speed: 0.0052s/iter; left time: 11.2333s
+Epoch: 7 cost time: 1.542891502380371
+Epoch: 7, Steps: 264 | Train Loss: 0.3347974 Vali Loss: 0.6929025 Test Loss: 0.3711300
+Validation loss decreased (0.693685 --> 0.692903).  Saving model ...
+Updating learning rate to 0.0006151478623083757
+	iters: 100, epoch: 8 | loss: 0.3543683
+	speed: 0.0702s/iter; left time: 141.3951s
+	iters: 200, epoch: 8 | loss: 0.3017320
+	speed: 0.0052s/iter; left time: 9.9871s
+Epoch: 8 cost time: 1.53835129737854
+Epoch: 8, Steps: 264 | Train Loss: 0.3317391 Vali Loss: 0.6914476 Test Loss: 0.3706335
+Validation loss decreased (0.692903 --> 0.691448).  Saving model ...
+Updating learning rate to 0.000505
+	iters: 100, epoch: 9 | loss: 0.3360839
+	speed: 0.0714s/iter; left time: 124.9281s
+	iters: 200, epoch: 9 | loss: 0.2911683
+	speed: 0.0051s/iter; left time: 8.4878s
+Epoch: 9 cost time: 1.535620927810669
+Epoch: 9, Steps: 264 | Train Loss: 0.3281198 Vali Loss: 0.7073491 Test Loss: 0.3723876
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.00039485213769162444
+	iters: 100, epoch: 10 | loss: 0.2969196
+	speed: 0.0717s/iter; left time: 106.4824s
+	iters: 200, epoch: 10 | loss: 0.3396014
+	speed: 0.0054s/iter; left time: 7.4285s
+Epoch: 10 cost time: 1.5667014122009277
+Epoch: 10, Steps: 264 | Train Loss: 0.3250230 Vali Loss: 0.6994933 Test Loss: 0.3723880
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.0002902275491368088
+	iters: 100, epoch: 11 | loss: 0.2901755
+	speed: 0.0727s/iter; left time: 88.7220s
+	iters: 200, epoch: 11 | loss: 0.2937338
+	speed: 0.0062s/iter; left time: 6.9257s
+Epoch: 11 cost time: 1.7369365692138672
+Epoch: 11, Steps: 264 | Train Loss: 0.3219560 Vali Loss: 0.7032701 Test Loss: 0.3732558
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_96_96_v38_mse_TFGNet_v38_ETTh1_M_ft96_sl48_ll96_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_mse_projection_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2785
+test shape: (2785, 96, 7) (2785, 96, 7)
+mse:0.37063348293304443, mae:0.39714697003364563
+=== ETTh1 pred=720 MSE ===
+Args in experiment:
+Namespace(is_training=1, model_id='ETTh1_96_720_v38_mse', model='TFGNet_v38', data='ETTh1', root_path='./data/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=96, label_len=48, pred_len=720, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=24, e_layers=3, d_layers=1, d_ff=256, moving_avg=49, factor=3, distil=True, dropout=0.1, embed='timeF', activation='gelu', output_attention=True, do_predict=False, num_workers=10, itr=1, train_epochs=15, batch_size=32, patience=3, learning_rate=0.001, des='v38_mse', loss='MSE', lradj='cosine', use_amp=True, use_gpu=True, gpu=0, use_multi_gpu=False, devices='0,1,2,3', exp_name='MTSF', channel_independence=False, inverse=False, class_strategy='projection', target_root_path='./data/', target_data_path='ETTh1.csv', efficient_training=False, use_norm=True, partial_start_index=0, c_in=7, affine=0, subtract_last=0, patch_size=16, patch_stride=8, cf_dim=64, head_dim=64, head_dropout=0.1, individual=0, regular_lambda=0.5, temperature=0.07, auxi_lambda=0.005, n_prototypes=32, use_prob=1, lambda_prob=0.1, use_adamw=False, weight_decay=0.0, max_norm=0.0, lambda_recon=0.1, lambda_align=0.05, lambda_vq=0.1)
+Use GPU: cuda:0
+>>>>>>>start training : ETTh1_96_720_v38_mse_TFGNet_v38_ETTh1_M_ft96_sl48_ll720_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_mse_projection_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 7825
+val 2161
+test 2161
+	iters: 100, epoch: 1 | loss: 0.6114655
+	speed: 0.0146s/iter; left time: 51.8446s
+	iters: 200, epoch: 1 | loss: 0.5935436
+	speed: 0.0113s/iter; left time: 39.1626s
+Epoch: 1 cost time: 3.115752696990967
+Epoch: 1, Steps: 244 | Train Loss: 0.6328299 Vali Loss: 1.6124388 Test Loss: 0.4814560
+Validation loss decreased (inf --> 1.612439).  Saving model ...
+Updating learning rate to 0.001
+	iters: 100, epoch: 2 | loss: 0.5174556
+	speed: 0.0665s/iter; left time: 220.5271s
+	iters: 200, epoch: 2 | loss: 0.5439039
+	speed: 0.0097s/iter; left time: 31.2095s
+Epoch: 2 cost time: 2.6162197589874268
+Epoch: 2, Steps: 244 | Train Loss: 0.5822056 Vali Loss: 1.6117423 Test Loss: 0.5413668
+Validation loss decreased (1.612439 --> 1.611742).  Saving model ...
+Updating learning rate to 0.0009875893165300026
+	iters: 100, epoch: 3 | loss: 0.5644234
+	speed: 0.0688s/iter; left time: 211.4784s
+	iters: 200, epoch: 3 | loss: 0.5694293
+	speed: 0.0117s/iter; left time: 34.8599s
+Epoch: 3 cost time: 2.8990721702575684
+Epoch: 3, Steps: 244 | Train Loss: 0.5664293 Vali Loss: 1.6138057 Test Loss: 0.5448089
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0009509795896116975
+	iters: 100, epoch: 4 | loss: 0.5017056
+	speed: 0.0676s/iter; left time: 191.1876s
+	iters: 200, epoch: 4 | loss: 0.5081398
+	speed: 0.0106s/iter; left time: 28.8434s
+Epoch: 4 cost time: 2.646693229675293
+Epoch: 4, Steps: 244 | Train Loss: 0.5528215 Vali Loss: 1.6118630 Test Loss: 0.5212159
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.0008920065838216748
+	iters: 100, epoch: 5 | loss: 0.5516303
+	speed: 0.0681s/iter; left time: 175.9515s
+	iters: 200, epoch: 5 | loss: 0.5289465
+	speed: 0.0116s/iter; left time: 28.8861s
+Epoch: 5 cost time: 2.9165515899658203
+Epoch: 5, Steps: 244 | Train Loss: 0.5407121 Vali Loss: 1.6243621 Test Loss: 0.5194446
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_96_720_v38_mse_TFGNet_v38_ETTh1_M_ft96_sl48_ll720_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_mse_projection_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2161
+test shape: (2161, 720, 7) (2161, 720, 7)
+mse:0.5413668155670166, mae:0.5057433843612671
+=== v38 ATAN_MAE loss ===
+=== ETTh1 pred=96 ATAN_MAE ===
+Args in experiment:
+Namespace(is_training=1, model_id='ETTh1_96_96_v38_atan', model='TFGNet_v38', data='ETTh1', root_path='./data/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=96, label_len=48, pred_len=96, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=24, e_layers=3, d_layers=1, d_ff=256, moving_avg=49, factor=3, distil=True, dropout=0.1, embed='timeF', activation='gelu', output_attention=True, do_predict=False, num_workers=10, itr=1, train_epochs=15, batch_size=32, patience=3, learning_rate=0.001, des='v38_atan', loss='ATAN_MAE', lradj='cosine', use_amp=True, use_gpu=True, gpu=0, use_multi_gpu=False, devices='0,1,2,3', exp_name='MTSF', channel_independence=False, inverse=False, class_strategy='projection', target_root_path='./data/', target_data_path='ETTh1.csv', efficient_training=False, use_norm=True, partial_start_index=0, c_in=7, affine=0, subtract_last=0, patch_size=16, patch_stride=8, cf_dim=64, head_dim=64, head_dropout=0.1, individual=0, regular_lambda=0.5, temperature=0.07, auxi_lambda=0.005, n_prototypes=32, use_prob=1, lambda_prob=0.1, use_adamw=False, weight_decay=0.0, max_norm=0.0, lambda_recon=0.1, lambda_align=0.05, lambda_vq=0.1)
+Use GPU: cuda:0
+>>>>>>>start training : ETTh1_96_96_v38_atan_TFGNet_v38_ETTh1_M_ft96_sl48_ll96_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_projection_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 8449
+val 2785
+test 2785
+	iters: 100, epoch: 1 | loss: 0.1108548
+	speed: 0.0079s/iter; left time: 30.6909s
+	iters: 200, epoch: 1 | loss: 0.1058390
+	speed: 0.0055s/iter; left time: 20.6280s
+Epoch: 1 cost time: 1.7021777629852295
+Epoch: 1, Steps: 264 | Train Loss: 0.1108569 Vali Loss: 0.1392978 Test Loss: 0.1012824
+Validation loss decreased (inf --> 0.139298).  Saving model ...
+Updating learning rate to 0.001
+	iters: 100, epoch: 2 | loss: 0.1047009
+	speed: 0.0743s/iter; left time: 267.2110s
+	iters: 200, epoch: 2 | loss: 0.1048600
+	speed: 0.0053s/iter; left time: 18.5720s
+Epoch: 2 cost time: 1.6124141216278076
+Epoch: 2, Steps: 264 | Train Loss: 0.1039672 Vali Loss: 0.1379251 Test Loss: 0.1000793
+Validation loss decreased (0.139298 --> 0.137925).  Saving model ...
+Updating learning rate to 0.0009875893165300026
+	iters: 100, epoch: 3 | loss: 0.1107216
+	speed: 0.0756s/iter; left time: 252.1355s
+	iters: 200, epoch: 3 | loss: 0.1054481
+	speed: 0.0054s/iter; left time: 17.5922s
+Epoch: 3 cost time: 1.612656831741333
+Epoch: 3, Steps: 264 | Train Loss: 0.1027743 Vali Loss: 0.1372146 Test Loss: 0.1002945
+Validation loss decreased (0.137925 --> 0.137215).  Saving model ...
+Updating learning rate to 0.0009509795896116975
+	iters: 100, epoch: 4 | loss: 0.1029102
+	speed: 0.0751s/iter; left time: 230.3989s
+	iters: 200, epoch: 4 | loss: 0.0991150
+	speed: 0.0053s/iter; left time: 15.6646s
+Epoch: 4 cost time: 1.596315860748291
+Epoch: 4, Steps: 264 | Train Loss: 0.1019913 Vali Loss: 0.1368275 Test Loss: 0.0996003
+Validation loss decreased (0.137215 --> 0.136827).  Saving model ...
+Updating learning rate to 0.0008920065838216748
+	iters: 100, epoch: 5 | loss: 0.1083602
+	speed: 0.0748s/iter; left time: 209.6867s
+	iters: 200, epoch: 5 | loss: 0.0965414
+	speed: 0.0054s/iter; left time: 14.5231s
+Epoch: 5 cost time: 1.625359058380127
+Epoch: 5, Steps: 264 | Train Loss: 0.1013780 Vali Loss: 0.1359187 Test Loss: 0.0998821
+Validation loss decreased (0.136827 --> 0.135919).  Saving model ...
+Updating learning rate to 0.0008136274519200731
+	iters: 100, epoch: 6 | loss: 0.1042933
+	speed: 0.0754s/iter; left time: 191.5810s
+	iters: 200, epoch: 6 | loss: 0.0997393
+	speed: 0.0056s/iter; left time: 13.7259s
+Epoch: 6 cost time: 1.6362040042877197
+Epoch: 6, Steps: 264 | Train Loss: 0.1008579 Vali Loss: 0.1357132 Test Loss: 0.0992035
+Validation loss decreased (0.135919 --> 0.135713).  Saving model ...
+Updating learning rate to 0.0007197724508631912
+	iters: 100, epoch: 7 | loss: 0.0992623
+	speed: 0.0749s/iter; left time: 170.4895s
+	iters: 200, epoch: 7 | loss: 0.0993276
+	speed: 0.0054s/iter; left time: 11.8132s
+Epoch: 7 cost time: 1.6380906105041504
+Epoch: 7, Steps: 264 | Train Loss: 0.1004476 Vali Loss: 0.1355014 Test Loss: 0.0988447
+Validation loss decreased (0.135713 --> 0.135501).  Saving model ...
+Updating learning rate to 0.0006151478623083757
+	iters: 100, epoch: 8 | loss: 0.1038377
+	speed: 0.0752s/iter; left time: 151.4519s
+	iters: 200, epoch: 8 | loss: 0.0974474
+	speed: 0.0054s/iter; left time: 10.3441s
+Epoch: 8 cost time: 1.5949392318725586
+Epoch: 8, Steps: 264 | Train Loss: 0.1000581 Vali Loss: 0.1355711 Test Loss: 0.0989102
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.000505
+	iters: 100, epoch: 9 | loss: 0.0989789
+	speed: 0.0738s/iter; left time: 129.0419s
+	iters: 200, epoch: 9 | loss: 0.0936729
+	speed: 0.0052s/iter; left time: 8.6509s
+Epoch: 9 cost time: 1.573941946029663
+Epoch: 9, Steps: 264 | Train Loss: 0.0996766 Vali Loss: 0.1357734 Test Loss: 0.0989473
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.00039485213769162444
+	iters: 100, epoch: 10 | loss: 0.0962897
+	speed: 0.0743s/iter; left time: 110.2867s
+	iters: 200, epoch: 10 | loss: 0.0993210
+	speed: 0.0054s/iter; left time: 7.5134s
+Epoch: 10 cost time: 1.595510721206665
+Epoch: 10, Steps: 264 | Train Loss: 0.0993883 Vali Loss: 0.1356875 Test Loss: 0.0989431
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_96_96_v38_atan_TFGNet_v38_ETTh1_M_ft96_sl48_ll96_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_projection_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2785
+test shape: (2785, 96, 7) (2785, 96, 7)
+mse:0.3763955235481262, mae:0.38428249955177307
+=== ETTh1 pred=720 ATAN_MAE ===
+Args in experiment:
+Namespace(is_training=1, model_id='ETTh1_96_720_v38_atan', model='TFGNet_v38', data='ETTh1', root_path='./data/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=96, label_len=48, pred_len=720, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=24, e_layers=3, d_layers=1, d_ff=256, moving_avg=49, factor=3, distil=True, dropout=0.1, embed='timeF', activation='gelu', output_attention=True, do_predict=False, num_workers=10, itr=1, train_epochs=15, batch_size=32, patience=3, learning_rate=0.001, des='v38_atan', loss='ATAN_MAE', lradj='cosine', use_amp=True, use_gpu=True, gpu=0, use_multi_gpu=False, devices='0,1,2,3', exp_name='MTSF', channel_independence=False, inverse=False, class_strategy='projection', target_root_path='./data/', target_data_path='ETTh1.csv', efficient_training=False, use_norm=True, partial_start_index=0, c_in=7, affine=0, subtract_last=0, patch_size=16, patch_stride=8, cf_dim=64, head_dim=64, head_dropout=0.1, individual=0, regular_lambda=0.5, temperature=0.07, auxi_lambda=0.005, n_prototypes=32, use_prob=1, lambda_prob=0.1, use_adamw=False, weight_decay=0.0, max_norm=0.0, lambda_recon=0.1, lambda_align=0.05, lambda_vq=0.1)
+Use GPU: cuda:0
+>>>>>>>start training : ETTh1_96_720_v38_atan_TFGNet_v38_ETTh1_M_ft96_sl48_ll720_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_projection_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 7825
+val 2161
+test 2161
+	iters: 100, epoch: 1 | loss: 0.1227375
+	speed: 0.0148s/iter; left time: 52.7607s
+	iters: 200, epoch: 1 | loss: 0.1198612
+	speed: 0.0114s/iter; left time: 39.2878s
+Epoch: 1 cost time: 3.09509539604187
+Epoch: 1, Steps: 244 | Train Loss: 0.1250645 Vali Loss: 0.1882227 Test Loss: 0.1023923
+Validation loss decreased (inf --> 0.188223).  Saving model ...
+Updating learning rate to 0.001
+	iters: 100, epoch: 2 | loss: 0.1149487
+	speed: 0.0710s/iter; left time: 235.3929s
+	iters: 200, epoch: 2 | loss: 0.1134676
+	speed: 0.0119s/iter; left time: 38.1396s
+Epoch: 2 cost time: 2.919158458709717
+Epoch: 2, Steps: 244 | Train Loss: 0.1193064 Vali Loss: 0.1884653 Test Loss: 0.1044338
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0009875893165300026
+	iters: 100, epoch: 3 | loss: 0.1173120
+	speed: 0.0725s/iter; left time: 222.8591s
+	iters: 200, epoch: 3 | loss: 0.1186881
+	speed: 0.0114s/iter; left time: 34.0310s
+Epoch: 3 cost time: 2.799065113067627
+Epoch: 3, Steps: 244 | Train Loss: 0.1179433 Vali Loss: 0.1878015 Test Loss: 0.1062937
+Validation loss decreased (0.188223 --> 0.187801).  Saving model ...
+Updating learning rate to 0.0009509795896116975
+	iters: 100, epoch: 4 | loss: 0.1136718
+	speed: 0.0729s/iter; left time: 206.3217s
+	iters: 200, epoch: 4 | loss: 0.1165259
+	speed: 0.0121s/iter; left time: 33.1071s
+Epoch: 4 cost time: 3.022784948348999
+Epoch: 4, Steps: 244 | Train Loss: 0.1165880 Vali Loss: 0.1884192 Test Loss: 0.1050357
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0008920065838216748
+	iters: 100, epoch: 5 | loss: 0.1173027
+	speed: 0.0732s/iter; left time: 189.2869s
+	iters: 200, epoch: 5 | loss: 0.1133351
+	speed: 0.0117s/iter; left time: 29.1787s
+Epoch: 5 cost time: 2.9229133129119873
+Epoch: 5, Steps: 244 | Train Loss: 0.1152758 Vali Loss: 0.1894856 Test Loss: 0.1048310
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.0008136274519200731
+	iters: 100, epoch: 6 | loss: 0.1109022
+	speed: 0.0721s/iter; left time: 168.7088s
+	iters: 200, epoch: 6 | loss: 0.1207605
+	speed: 0.0119s/iter; left time: 26.6041s
+Epoch: 6 cost time: 3.0491762161254883
+Epoch: 6, Steps: 244 | Train Loss: 0.1140668 Vali Loss: 0.1906812 Test Loss: 0.1068088
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_96_720_v38_atan_TFGNet_v38_ETTh1_M_ft96_sl48_ll720_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_projection_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2161
+test shape: (2161, 720, 7) (2161, 720, 7)
+mse:0.5021650195121765, mae:0.4783709645271301
+=== v38 ATAN_MAE + AdamW ===
+=== ETTh1 pred=96 ATAN_MAE+AdamW ===
+Args in experiment:
+Namespace(is_training=1, model_id='ETTh1_96_96_v38_atan_adamw', model='TFGNet_v38', data='ETTh1', root_path='./data/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=96, label_len=48, pred_len=96, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=24, e_layers=3, d_layers=1, d_ff=256, moving_avg=49, factor=3, distil=True, dropout=0.1, embed='timeF', activation='gelu', output_attention=True, do_predict=False, num_workers=10, itr=1, train_epochs=15, batch_size=32, patience=3, learning_rate=0.001, des='v38_atan_adamw', loss='ATAN_MAE', lradj='cosine', use_amp=True, use_gpu=True, gpu=0, use_multi_gpu=False, devices='0,1,2,3', exp_name='MTSF', channel_independence=False, inverse=False, class_strategy='projection', target_root_path='./data/', target_data_path='ETTh1.csv', efficient_training=False, use_norm=True, partial_start_index=0, c_in=7, affine=0, subtract_last=0, patch_size=16, patch_stride=8, cf_dim=64, head_dim=64, head_dropout=0.1, individual=0, regular_lambda=0.5, temperature=0.07, auxi_lambda=0.005, n_prototypes=32, use_prob=1, lambda_prob=0.1, use_adamw=False, weight_decay=0.01, max_norm=0.0, lambda_recon=0.1, lambda_align=0.05, lambda_vq=0.1)
+Use GPU: cuda:0
+>>>>>>>start training : ETTh1_96_96_v38_atan_adamw_TFGNet_v38_ETTh1_M_ft96_sl48_ll96_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_adamw_projection_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 8449
+val 2785
+test 2785
+	iters: 100, epoch: 1 | loss: 0.1108478
+	speed: 0.0085s/iter; left time: 32.8401s
+	iters: 200, epoch: 1 | loss: 0.1058256
+	speed: 0.0058s/iter; left time: 21.6474s
+Epoch: 1 cost time: 1.8036925792694092
+Epoch: 1, Steps: 264 | Train Loss: 0.1108558 Vali Loss: 0.1393011 Test Loss: 0.1012652
+Validation loss decreased (inf --> 0.139301).  Saving model ...
+Updating learning rate to 0.001
+	iters: 100, epoch: 2 | loss: 0.1046934
+	speed: 0.0760s/iter; left time: 273.4865s
+	iters: 200, epoch: 2 | loss: 0.1048517
+	speed: 0.0053s/iter; left time: 18.6618s
+Epoch: 2 cost time: 1.5799379348754883
+Epoch: 2, Steps: 264 | Train Loss: 0.1039624 Vali Loss: 0.1379195 Test Loss: 0.1000670
+Validation loss decreased (0.139301 --> 0.137920).  Saving model ...
+Updating learning rate to 0.0009875893165300026
+	iters: 100, epoch: 3 | loss: 0.1107266
+	speed: 0.0738s/iter; left time: 245.8852s
+	iters: 200, epoch: 3 | loss: 0.1054369
+	speed: 0.0055s/iter; left time: 17.6437s
+Epoch: 3 cost time: 1.6168992519378662
+Epoch: 3, Steps: 264 | Train Loss: 0.1027732 Vali Loss: 0.1372245 Test Loss: 0.1003022
+Validation loss decreased (0.137920 --> 0.137224).  Saving model ...
+Updating learning rate to 0.0009509795896116975
+	iters: 100, epoch: 4 | loss: 0.1029213
+	speed: 0.0747s/iter; left time: 229.3076s
+	iters: 200, epoch: 4 | loss: 0.0991069
+	speed: 0.0054s/iter; left time: 16.1619s
+Epoch: 4 cost time: 1.5920250415802002
+Epoch: 4, Steps: 264 | Train Loss: 0.1019925 Vali Loss: 0.1368151 Test Loss: 0.0996021
+Validation loss decreased (0.137224 --> 0.136815).  Saving model ...
+Updating learning rate to 0.0008920065838216748
+	iters: 100, epoch: 5 | loss: 0.1083746
+	speed: 0.0743s/iter; left time: 208.2930s
+	iters: 200, epoch: 5 | loss: 0.0965365
+	speed: 0.0055s/iter; left time: 14.9160s
+Epoch: 5 cost time: 1.5999400615692139
+Epoch: 5, Steps: 264 | Train Loss: 0.1013825 Vali Loss: 0.1359057 Test Loss: 0.0998638
+Validation loss decreased (0.136815 --> 0.135906).  Saving model ...
+Updating learning rate to 0.0008136274519200731
+	iters: 100, epoch: 6 | loss: 0.1042635
+	speed: 0.0751s/iter; left time: 190.8226s
+	iters: 200, epoch: 6 | loss: 0.0997389
+	speed: 0.0054s/iter; left time: 13.2400s
+Epoch: 6 cost time: 1.603701114654541
+Epoch: 6, Steps: 264 | Train Loss: 0.1008657 Vali Loss: 0.1357169 Test Loss: 0.0991940
+Validation loss decreased (0.135906 --> 0.135717).  Saving model ...
+Updating learning rate to 0.0007197724508631912
+	iters: 100, epoch: 7 | loss: 0.0992844
+	speed: 0.0759s/iter; left time: 172.7848s
+	iters: 200, epoch: 7 | loss: 0.0993492
+	speed: 0.0058s/iter; left time: 12.5590s
+Epoch: 7 cost time: 1.6679637432098389
+Epoch: 7, Steps: 264 | Train Loss: 0.1004612 Vali Loss: 0.1355035 Test Loss: 0.0988390
+Validation loss decreased (0.135717 --> 0.135503).  Saving model ...
+Updating learning rate to 0.0006151478623083757
+	iters: 100, epoch: 8 | loss: 0.1038372
+	speed: 0.0771s/iter; left time: 155.2630s
+	iters: 200, epoch: 8 | loss: 0.0975121
+	speed: 0.0058s/iter; left time: 11.0276s
+Epoch: 8 cost time: 1.6853625774383545
+Epoch: 8, Steps: 264 | Train Loss: 0.1000715 Vali Loss: 0.1355596 Test Loss: 0.0988990
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.000505
+	iters: 100, epoch: 9 | loss: 0.0990008
+	speed: 0.0765s/iter; left time: 133.7189s
+	iters: 200, epoch: 9 | loss: 0.0937041
+	speed: 0.0056s/iter; left time: 9.1808s
+Epoch: 9 cost time: 1.6451611518859863
+Epoch: 9, Steps: 264 | Train Loss: 0.0996937 Vali Loss: 0.1357846 Test Loss: 0.0989390
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.00039485213769162444
+	iters: 100, epoch: 10 | loss: 0.0963307
+	speed: 0.0774s/iter; left time: 114.9823s
+	iters: 200, epoch: 10 | loss: 0.0993471
+	speed: 0.0057s/iter; left time: 7.9566s
+Epoch: 10 cost time: 1.679100751876831
+Epoch: 10, Steps: 264 | Train Loss: 0.0994058 Vali Loss: 0.1356696 Test Loss: 0.0989451
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_96_96_v38_atan_adamw_TFGNet_v38_ETTh1_M_ft96_sl48_ll96_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_adamw_projection_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2785
+test shape: (2785, 96, 7) (2785, 96, 7)
+mse:0.3763692378997803, mae:0.3842625319957733
+=== ETTh1 pred=720 ATAN_MAE+AdamW ===
+Args in experiment:
+Namespace(is_training=1, model_id='ETTh1_96_720_v38_atan_adamw', model='TFGNet_v38', data='ETTh1', root_path='./data/', data_path='ETTh1.csv', features='M', target='OT', freq='h', checkpoints='./checkpoints/', seq_len=96, label_len=48, pred_len=720, enc_in=7, dec_in=7, c_out=7, d_model=64, n_heads=24, e_layers=3, d_layers=1, d_ff=256, moving_avg=49, factor=3, distil=True, dropout=0.1, embed='timeF', activation='gelu', output_attention=True, do_predict=False, num_workers=10, itr=1, train_epochs=15, batch_size=32, patience=3, learning_rate=0.001, des='v38_atan_adamw', loss='ATAN_MAE', lradj='cosine', use_amp=True, use_gpu=True, gpu=0, use_multi_gpu=False, devices='0,1,2,3', exp_name='MTSF', channel_independence=False, inverse=False, class_strategy='projection', target_root_path='./data/', target_data_path='ETTh1.csv', efficient_training=False, use_norm=True, partial_start_index=0, c_in=7, affine=0, subtract_last=0, patch_size=16, patch_stride=8, cf_dim=64, head_dim=64, head_dropout=0.1, individual=0, regular_lambda=0.5, temperature=0.07, auxi_lambda=0.005, n_prototypes=32, use_prob=1, lambda_prob=0.1, use_adamw=False, weight_decay=0.01, max_norm=0.0, lambda_recon=0.1, lambda_align=0.05, lambda_vq=0.1)
+Use GPU: cuda:0
+>>>>>>>start training : ETTh1_96_720_v38_atan_adamw_TFGNet_v38_ETTh1_M_ft96_sl48_ll720_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_adamw_projection_0>>>>>>>>>>>>>>>>>>>>>>>>>>
+train 7825
+val 2161
+test 2161
+	iters: 100, epoch: 1 | loss: 0.1227338
+	speed: 0.0142s/iter; left time: 50.5911s
+	iters: 200, epoch: 1 | loss: 0.1198580
+	speed: 0.0125s/iter; left time: 43.2021s
+Epoch: 1 cost time: 3.187040090560913
+Epoch: 1, Steps: 244 | Train Loss: 0.1250627 Vali Loss: 0.1882177 Test Loss: 0.1023955
+Validation loss decreased (inf --> 0.188218).  Saving model ...
+Updating learning rate to 0.001
+	iters: 100, epoch: 2 | loss: 0.1149480
+	speed: 0.0768s/iter; left time: 254.8187s
+	iters: 200, epoch: 2 | loss: 0.1134749
+	speed: 0.0120s/iter; left time: 38.4713s
+Epoch: 2 cost time: 3.1509270668029785
+Epoch: 2, Steps: 244 | Train Loss: 0.1193075 Vali Loss: 0.1884473 Test Loss: 0.1044313
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0009875893165300026
+	iters: 100, epoch: 3 | loss: 0.1173109
+	speed: 0.0760s/iter; left time: 233.5934s
+	iters: 200, epoch: 3 | loss: 0.1186933
+	speed: 0.0127s/iter; left time: 37.8264s
+Epoch: 3 cost time: 3.1854605674743652
+Epoch: 3, Steps: 244 | Train Loss: 0.1179513 Vali Loss: 0.1877834 Test Loss: 0.1062980
+Validation loss decreased (0.188218 --> 0.187783).  Saving model ...
+Updating learning rate to 0.0009509795896116975
+	iters: 100, epoch: 4 | loss: 0.1137137
+	speed: 0.0741s/iter; left time: 209.7495s
+	iters: 200, epoch: 4 | loss: 0.1165537
+	speed: 0.0124s/iter; left time: 33.9410s
+Epoch: 4 cost time: 3.118786573410034
+Epoch: 4, Steps: 244 | Train Loss: 0.1166017 Vali Loss: 0.1884150 Test Loss: 0.1050520
+EarlyStopping counter: 1 out of 3
+Updating learning rate to 0.0008920065838216748
+	iters: 100, epoch: 5 | loss: 0.1173243
+	speed: 0.0762s/iter; left time: 196.9790s
+	iters: 200, epoch: 5 | loss: 0.1133344
+	speed: 0.0119s/iter; left time: 29.5471s
+Epoch: 5 cost time: 3.0536139011383057
+Epoch: 5, Steps: 244 | Train Loss: 0.1152924 Vali Loss: 0.1894675 Test Loss: 0.1048115
+EarlyStopping counter: 2 out of 3
+Updating learning rate to 0.0008136274519200731
+	iters: 100, epoch: 6 | loss: 0.1108998
+	speed: 0.0747s/iter; left time: 174.8663s
+	iters: 200, epoch: 6 | loss: 0.1207722
+	speed: 0.0118s/iter; left time: 26.3686s
+Epoch: 6 cost time: 3.130105495452881
+Epoch: 6, Steps: 244 | Train Loss: 0.1140867 Vali Loss: 0.1906640 Test Loss: 0.1068178
+EarlyStopping counter: 3 out of 3
+Early stopping
+>>>>>>>testing : ETTh1_96_720_v38_atan_adamw_TFGNet_v38_ETTh1_M_ft96_sl48_ll720_pl64_dm24_nh3_el1_dl256_df3_fctimeF_ebTrue_dtv38_atan_adamw_projection_0<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+test 2161
+test shape: (2161, 720, 7) (2161, 720, 7)
+mse:0.5021750926971436, mae:0.478389173746109
+=== v38 Results ===
+  v38_mse-96: mse:0.37063348293304443, mae:0.39714697003364563
+  v38_mse-720: mse:0.5413668155670166, mae:0.5057433843612671
+  v38_atan-96: mse:0.3763692378997803, mae:0.3842625319957733
+  v38_atan-720: mse:0.5021750926971436, mae:0.478389173746109
+  v38_atan_adamw-96: mse:0.3763692378997803, mae:0.3842625319957733
+  v38_atan_adamw-720: mse:0.5021750926971436, mae:0.478389173746109

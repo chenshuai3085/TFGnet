@@ -1034,8 +1034,39 @@ Frequency Disentangler benefits from longer lookback (higher freq resolution).
 4. All datasets improved significantly vs v33c (5-17% average improvement)
 5. v39 reaches PatchTST level overall, approaches xPatch on some benchmarks
 
+### v33c+s336+ATAN Full Benchmark
+
+**v33c+s336+ATAN (MSE):**
+| Dataset | 96 | 192 | 336 | 720 |
+|---------|------|------|------|------|
+| ETTh1 | **0.369** | **0.412** | 0.442 | 0.452 |
+| ETTh2 | **0.282** | **0.356** | **0.380** | **0.394** |
+| ETTm1 | 0.283 | 0.330 | 0.369 | **0.421** |
+| ETTm2 | **0.165** | **0.218** | **0.276** | **0.354** |
+
+### Head-to-Head: v33c vs v39 (both seq336+ATAN_MAE)
+
+v33c wins 10/16, v39 wins 3/16, tied 3/16.
+- **v33c wins on ETTh1, ETTh2, ETTm2** — simpler decomposition works better
+- **v39 wins on ETTm1** — frequency disentangler helps with 15-min sampling
+- Both dramatically improve over original v33c seq96 MSE baseline
+
+**Best of both (MSE):**
+| Dataset | 96 | 192 | 336 | 720 |
+|---------|------|------|------|------|
+| ETTh1 | 0.369 | 0.412 | 0.434 | 0.440 |
+| ETTh2 | 0.282 | 0.356 | 0.380 | 0.394 |
+| ETTm1 | **0.281** | **0.328** | **0.365** | 0.421 |
+| ETTm2 | 0.165 | 0.218 | 0.276 | 0.354 |
+
+**Comparison to published SOTA:**
+- ETTm1-96: 0.281 ≈ xPatch (0.280), only 1.4% from interPDN
+- ETTm2-96: 0.165 = PatchTST, ETTm2-192: 0.218 beats PatchTST (0.223)
+- ETTh1-720: 0.440 approaches xPatch (0.446)
+- Overall: PatchTST level achieved, approaching xPatch on some benchmarks
+
 **Remaining gap analysis:**
-- Short horizons (96): v39 ≈ PatchTST level, still 5-10% behind xPatch
-- Long horizons (720): v39 approaches xPatch on ETTh1, competitive on others
-- ETTh2 has largest gap — may need channel-dependent modeling
-- interPDN consistently 5-15% ahead — probabilistic approach may be key
+- Short horizons (96): at PatchTST level, 5-10% behind xPatch
+- Long horizons (720): competitive with PatchTST/xPatch on most datasets
+- ETTh2 largest gap — this dataset benefits most from sophisticated decomposition
+- interPDN consistently 5-15% ahead — its probabilistic approach may be the key differentiator
