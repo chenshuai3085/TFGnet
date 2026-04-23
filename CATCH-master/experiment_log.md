@@ -2641,7 +2641,57 @@ Isolates the effect of RevIN affine=True from v105.
 ### v114: Adaptive Frequency Bypass (testing)
 RevIN affine=True + non-stationarity detector (5-dim stats) + TrendCNN + eia_bias initialized positive (trend-dominant default). Designed to allow the model to bypass the frequency branch for non-stationary inputs like ETTh2. ~183K params.
 
-### Also testing:
-- v105 wd=0: AdamW without weight decay (test if wd hurts ETTh2)
-- v105 bs=256, lr=0.0001: Large batch test (closer to xPatch regime)
-- v105 bs=512, lr=0.0001: Even larger batch test
+### v115: Pure Time-Domain (no freq branch)
+RevIN affine=True, PatchMLP + trend_linear + TGB only. ~108K params. Ablation to test if freq branch helps ETTh2.
+
+### v116: Overlapping Patches
+v105 + RevIN affine + overlapping patches (stride = patch_size//2). 27 patches instead of 14. ~145K params.
+
+### v117: Simplified MovAvg + Overlapping Patches  
+MovAvg decomposition (kernel=25) + overlapping patches + simple MixerBlock (no FiLM). ~110K params.
+
+### v118: Fast EMA + Overlapping Patches + FiLM
+Vectorized EMA via conv1d (no slow sequential loop) + overlapping patches + FiLM conditioning. ~115K params.
+
+### v119: Probabilistic Output (v118 + Gaussian NLL)
+v118 architecture + log_sigma head. Trained with MSE + 0.1 * NLL. ~124K params.
+
+---
+
+## Phase 5b Results: Architecture Sweep v112-v119
+
+**Training recipe: AdamW, lr=0.0005, cosine, wd=0.01, 30ep, patience=10 (Recipe1)**
+
+| Model | ETTh1-96 | ETTh2-96 | Notes |
+|---|---|---|---|
+| v105 baseline (lr=0.001, Adam, 15ep) | 0.3632 | **0.2750** | Best ETTh2 |
+| v105 Recipe1 (lr=0.0005, AdamW, 30ep) | **0.3587** | 0.2784 | Best ETTh1 |
+| v113 (RevIN affine=True) | 0.3607 | 0.2779 | Marginal difference |
+| v112 (EMA decomp + affine) | 0.3667 | 0.2811 | EMA hurts |
+| v114 (freq bypass + TrendCNN) | 0.3719 | NaN | FAILED |
+| v115 (no freq branch) | 0.3690 | 0.2796 | Freq helps both |
+| v116 (overlapping patches) | 0.3710 | 0.2826 | Overlap hurts |
+| v117 (simplified, no FiLM) | 0.3926 | 0.2786 | FiLM critical |
+| v118 (fast EMA + overlap + FiLM) | 0.3753 | 0.2874 | Combined worse |
+| v119 (probabilistic NLL) | 0.3733 | 0.2860 | NLL no help |
+
+**Bigbatch results:**
+| Config | ETTh1-96 | ETTh2-96 |
+|---|---|---|
+| v105 bs=256, lr=0.0001, 100ep | 0.3651 | 0.2805 |
+
+### Key Findings (Phase 5b):
+1. **v105 architecture is a well-optimized local optimum** — NONE of 8 variants improve
+2. **Frequency branch helps both datasets** — removing it hurts ETTh1 (-1.6%) and ETTh2 (-1.7%)
+3. **FiLM conditioning is critical** — removing it costs 8% on ETTh1
+4. **Overlapping patches hurt** — possibly too much redundant information for token mixing
+5. **EMA decomposition is inferior** to FFT-based FrequencyDisentangler for our architecture
+6. **Training recipe matters more than architecture** — baseline recipe (Adam, lr=0.001) is 1.2% better on ETTh2 than Recipe1 (AdamW, lr=0.0005)
+7. **Large batch doesn't help** — bs=256 is worse than bs=32
+
+### Critical insight: Training recipe gap
+The v105 baseline (lr=0.001, Adam, 15ep, patience=3) gets ETTh2=0.2750
+The Recipe1 variant (lr=0.0005, AdamW, 30ep, patience=10) gets ETTh2=0.2784
+All v112-v119 used Recipe1, so their ETTh2 numbers may improve ~0.003 with the baseline recipe.
+
+Next: hyperparameter sweep with baseline recipe + capacity experiments (d_model=128, 3 layers, different patch sizes).
