@@ -1515,24 +1515,71 @@ After 12 failed attempts to improve v46 (v47-v57), we identified two potential b
 |----------|-----------|-----------|-----------|
 | 0.364 (+0.8%) | 0.404 (+0.5%) | 0.435 (+2.4%) | 0.435 (-0.2%) |
 
-### v62: Zero-Init Residual PatchMLP (QUEUED)
-- Key idea: keep disentangler for freq branch, but PatchMLP processes FULL signal
+### v62: Zero-Init Residual PatchMLP
+- PatchMLP processes FULL signal, zero-initialized residual alpha
 - y = y_freq + alpha * y_patchmlp (alpha init=0 → starts as pure freq model)
-- Unlike v58 (EIA 50/50 fusion), this starts from freq-only and gradually adds corrections
+- **Result:** Uniformly worse than v46.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.365 (+1%) | 0.403 (same) | 0.436 (+2.6%) | 0.441 (+1.2%) |
+
+### Hyperparameter Sweep on v46
+- **MSE loss:** 0.375/0.405/0.426/0.459 — much worse (especially 96: +3.8%, 720: +5.2%)
+- **Weight decay=1e-3 (AdamW):** 0.362/0.402/0.425/0.436 — identical to baseline
+- **Patience=7:** 0.362/0.402/0.425/0.436 — identical to baseline
+
+**Conclusion:** v46 is at a genuine optimum for this architecture. MSE loss is inferior to ATAN_MAE. Weight decay and longer training have zero effect. The model converges to the same minimum regardless of patience.
 
 ### Phase 11 Summary: Architecture is NOT the bottleneck
 | Version | Change | 96 | 192 | 336 | 720 | Verdict |
 |---------|--------|-----|-----|-----|-----|---------|
 | v46 base | — | 0.361 | 0.402 | 0.425 | 0.436 | baseline |
 | v58 no decomp | remove disentangler | 0.382 | 0.418 | 0.446 | 0.453 | much worse |
+| v59 latent freq | MDMLP-inspired FFT on tokens | 0.371 | 0.409 | 0.445 | 0.436 | worse |
 | v60 wider ReIm | d_hidden=201 | 0.365 | 0.409 | 0.432 | **0.429** | overfits except 720 |
 | v61 overlap | stride=12 | 0.364 | 0.404 | 0.435 | 0.435 | worse |
+| v62 zero-init | PatchMLP on full signal | 0.365 | 0.403 | 0.436 | 0.441 | worse |
+| v46 MSE loss | L2 instead of ATAN_MAE | 0.375 | 0.405 | 0.426 | 0.459 | much worse |
+| v46 WD=1e-3 | AdamW | 0.362 | 0.402 | 0.425 | 0.436 | same |
+| v46 pat=7 | longer training | 0.362 | 0.402 | 0.425 | 0.436 | same |
 
 **Key learnings:**
 1. Decomposition is essential (even degenerate disentangler helps)
-2. ReIm bottleneck serves as regularization on small datasets
+2. ReIm d_hidden=64 bottleneck serves as regularization on small datasets
 3. Architecture changes consistently fail → try hyperparameter tuning next
-4. ATAN_MAE loss weights early time steps → might explain weak 192/336
+4. ATAN_MAE loss confirmed superior to MSE (especially at 96 and 720)
+5. v46 is at a genuine optimum — HP sweep shows no improvement possible
+6. Gap analysis: ReIm output exceeds bottleneck at pred=192/336 (freq_out > d_hidden=64)
+
+## Phase 12: Frequency Skip Connection & Simplification (v63-v66)
+
+### Hypothesis
+The ReIm bottleneck (169→64→freq_out) loses information when freq_out > 64.
+At pred=96 (freq_out=49 < 64): no bottleneck → small gap (1.9%)
+At pred=192 (freq_out=97 > 64): bottleneck → medium gap (5.6%)
+At pred=336 (freq_out=169 >> 64): severe bottleneck → large gap (6.9%)
+At pred=720 (freq_out=361): FreqExtrap handles it → we win (-2.2%)
+
+### v63: Residual ReIm (d_hidden=64) + SpectralDropout (p=0.1)
+- Frequency skip connection: truncate/pad input as warm start, MLP learns correction only
+- SpectralDropout: randomly zero 10% of freq bins during training (like SpecAugment)
+- 207K params (same as v46)
+
+### v64: Wider Residual ReIm (d_hidden=96) + SpectralDropout (p=0.15)
+- Same as v63 but with wider bottleneck (96 vs 64)
+- Stronger spectral dropout to compensate
+- 215K params
+
+### v65: Freq-Only Simplified
+- Remove PatchMLP, trend_linear, disentangler entirely
+- Full spectrum → Residual ReIm + FreqExtrap + TGB
+- 104K params (50% of v46) — confirms whether time branch is dead weight
+
+### v66: FITS-Inspired Direct Frequency Mapping
+- Single linear layer (no bottleneck) + residual skip + SpectralDropout (p=0.15)
+- Inspired by FITS (ICLR 2024): one frequency-domain linear achieves competitive results
+- At pred=192: 16K ReIm params (similar to v46's 17K, but no information loss)
+- 104K params (freq-only architecture)
 
 ### Papers read this phase:
 1. **PatchMLP (AAAI 2025)**: Multi-scale patch embedding + latent-space decomposition
