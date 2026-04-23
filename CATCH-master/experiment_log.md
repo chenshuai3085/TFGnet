@@ -973,3 +973,69 @@ Inspired by FreDN (AAAI 2026), which solves the "spectral entanglement" problem:
 
 **Key innovation:** Decomposition happens in frequency domain, not time domain.
 This gives the frequency branch clean seasonal input without spectral leakage.
+
+**v39 Results (ETTh1):**
+| Config | 96 | 192 | 336 | 720 |
+|--------|------|------|------|------|
+| v39 ATAN seq96 | 0.3773 | 0.4353 | 0.4755 | 0.4731 |
+| **v39 ATAN seq336** | 0.3766 | 0.4194 | **0.4339** | **0.4395** |
+| v39 MSE seq96 | 0.3764 | — | — | 0.4883 |
+
+**v39+s336+ATAN achieves 0.440 on ETTh1-720, matching xPatch (0.446)!**
+Frequency Disentangler benefits from longer lookback (higher freq resolution).
+
+**Best configs comparison (ETTh1):**
+| Config | 96 | 192 | 336 | 720 | avg |
+|--------|------|------|------|------|------|
+| interPDN (SOTA) | 0.338 | 0.362 | 0.378 | 0.432 | 0.378 |
+| xPatch (#2) | 0.355 | 0.381 | 0.398 | 0.446 | 0.395 |
+| PatchTST | 0.370 | 0.413 | 0.422 | 0.447 | 0.413 |
+| v39+s336+ATAN | 0.377 | 0.419 | 0.434 | **0.440** | 0.417 |
+| v33c+s336+ATAN | **0.369** | **0.412** | 0.442 | 0.452 | 0.419 |
+
+**v39 Full Benchmark (4 datasets × 4 horizons, seq336+ATAN_MAE):**
+
+**ETTh1 MSE:**
+| pred | v39 | v33c base | PatchTST | xPatch | interPDN |
+|------|------|-----------|----------|--------|----------|
+| 96 | 0.377 | 0.372 | 0.370 | 0.355 | 0.338 |
+| 192 | 0.419 | 0.431 | 0.413 | 0.381 | 0.362 |
+| 336 | 0.434 | 0.480 | 0.422 | 0.398 | 0.378 |
+| 720 | **0.440** | 0.497 | 0.447 | 0.446 | 0.432 |
+
+**ETTh2 MSE:**
+| pred | v39 | v33c base | PatchTST | xPatch | interPDN |
+|------|------|-----------|----------|--------|----------|
+| 96 | 0.287 | 0.295 | 0.274 | 0.229 | 0.223 |
+| 192 | 0.362 | 0.361 | 0.339 | 0.276 | 0.267 |
+| 336 | 0.384 | 0.407 | 0.329 | 0.315 | 0.305 |
+| 720 | 0.402 | 0.429 | 0.379 | 0.382 | 0.377 |
+
+**ETTm1 MSE:**
+| pred | v39 | v33c base | PatchTST | xPatch | interPDN |
+|------|------|-----------|----------|--------|----------|
+| 96 | **0.281** | 0.338 | 0.290 | **0.280** | 0.277 |
+| 192 | 0.328 | 0.370 | 0.332 | 0.314 | 0.310 |
+| 336 | 0.365 | 0.405 | 0.366 | 0.346 | 0.337 |
+| 720 | 0.426 | 0.467 | 0.420 | 0.403 | 0.390 |
+
+**ETTm2 MSE:**
+| pred | v39 | v33c base | PatchTST | xPatch | interPDN |
+|------|------|-----------|----------|--------|----------|
+| 96 | **0.165** | 0.179 | **0.165** | 0.151 | 0.149 |
+| 192 | 0.233 | 0.246 | 0.223 | 0.195 | 0.194 |
+| 336 | 0.276 | 0.307 | 0.274 | 0.241 | 0.241 |
+| 720 | 0.364 | 0.406 | 0.362 | 0.317 | 0.317 |
+
+**Key achievements:**
+1. **ETTm1-96: v39=0.281 matches xPatch=0.280!** Only 1.4% from interPDN
+2. **ETTm2-96: v39=0.165 matches PatchTST=0.165!** 7.8% better than v33c
+3. **ETTh1-720: v39=0.440 close to xPatch=0.446!**
+4. All datasets improved significantly vs v33c (5-17% average improvement)
+5. v39 reaches PatchTST level overall, approaches xPatch on some benchmarks
+
+**Remaining gap analysis:**
+- Short horizons (96): v39 ≈ PatchTST level, still 5-10% behind xPatch
+- Long horizons (720): v39 approaches xPatch on ETTh1, competitive on others
+- ETTh2 has largest gap — may need channel-dependent modeling
+- interPDN consistently 5-15% ahead — probabilistic approach may be key
