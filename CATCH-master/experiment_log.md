@@ -1156,3 +1156,97 @@ stopping is already near-optimal for v33c on ETTh1.
 **Key takeaway:** We match/beat xPatch at pred720 but the mid-horizon gap (192, 336) at 8-15%
 remains the biggest challenge. Different models excel at different horizons, suggesting the
 optimal architecture depends on the prediction horizon.
+
+---
+
+## Phase 7: GFMixer-Inspired Improvements + FreDN-Inspired Architecture
+
+### Research: GFMixer (WWW 2026) and FreDN (AAAI 2026)
+
+**GFMixer key insights:**
+- **Temporal Gradient Block (TGB)**: Computes first-order (slope) and second-order (curvature)
+  temporal differences to capture geometric features missed by frequency methods.
+- **Frequency bias problem**: Top-K frequency selection systematically misses low-amplitude
+  but informative patterns (trend reversals, accelerations).
+
+**FreDN key insights:**
+- **Spectral entanglement**: Moving average decomposition causes spectral leakage (sidelobe
+  artifacts), contaminating both trend and seasonal branches.
+- **Learnable Frequency Disentangler**: Per-frequency sigmoid gate M separates trend and
+  seasonal in the frequency domain: X_trend = X̃⊙σ(M), X_season = X̃⊙(1-σ(M)).
+  Initialized with Sobolev decay prior: w(k) = -log(1+k).
+- **ReIm Block**: Shared-weight MLP processes real and imaginary parts separately.
+  50% fewer parameters than complex-valued operations, uses ALL frequency components.
+
+### v42: Attention-PatchMixer + FreqDisentangler + SpectralGate (FAILED)
+
+Replaced Linear token mixing with self-attention in PatchMLP. Added FreqDisentangler
+(low/mid/high frequency separation) and SpectralGate (input-adaptive fusion).
+
+**Results (ETTh1):**
+| pred | v42 d64 | v42 d128 | v33c | xPatch |
+|------|---------|----------|------|--------|
+| 96   | 0.381   | 0.391    | 0.369 | 0.355 |
+| 192  | 0.430   | 0.429    | 0.412 | 0.381 |
+| 336  | 0.445   | 0.444    | 0.442 | 0.398 |
+| 720  | 0.582   | 0.591    | 0.452 | 0.446 |
+
+**Conclusion:** Self-attention is STRICTLY WORSE than Linear token mixing at all capacities.
+With only 21 patches, self-attention adds noise/overfitting. Not fixable — approach abandoned.
+
+### v33c d_model=128 Capacity Test (FAILED)
+
+**Result:** pred96=0.378 (worse than d64's 0.369). More capacity HURTS.
+The gap to xPatch is architectural, not capacity-related.
+
+### v43: Multi-Scale PatchMLP (MARGINAL)
+
+Three parallel PatchMLP branches with different patch sizes (8, 16, 48) and per-horizon
+softmax fusion. Hypothesis: different scales capture different temporal patterns.
+
+**Results:**
+| | v33c | v44 (TGB) | v43 (Multi-Scale) |
+|---|---|---|---|
+| ETTh1-96 | 0.369 | 0.370 | 0.374 |
+| ETTh1-192 | 0.412 | **0.407** | 0.420 |
+| ETTh1-336 | 0.442 | **0.434** | 0.439 |
+| ETTh1-720 | 0.452 | **0.442** | 0.445 |
+| ETTh2-96 | 0.282 | **0.277** | 0.282 |
+| ETTh2-720 | 0.394 | 0.394 | 0.395 |
+
+**Conclusion:** Multi-scale adds complexity without meaningful improvement. Single well-chosen
+patch size is sufficient. **v43 abandoned.**
+
+### v44: v33c + Temporal Gradient Block (TGB) — BEST SO FAR
+
+Adds GFMixer-inspired TGB as residual correction to v33c. TGB computes first/second-order
+temporal differences, processes with Conv1d, applies task-adaptive gating.
+
+**v44 Results (new bests in bold):**
+| | v33c | v44 | delta | vs xPatch |
+|---|---|---|---|---|
+| ETTh1-96 | 0.369 | 0.370 | +0.3% | +4.2% |
+| ETTh1-192 | 0.412 | **0.407** | **-1.2%** | +6.8% |
+| ETTh1-336 | 0.442 | **0.434** | **-1.8%** | +9.0% |
+| ETTh1-720 | 0.452 | **0.442** | **-2.1%** | **-0.9%** ✓ |
+| ETTh2-96 | 0.282 | **0.277** | **-1.8%** | — |
+| ETTh2-720 | 0.394 | 0.394 | 0% | — |
+
+**Key observation:** TGB improvement scales with prediction horizon (0% at 96, 2.1% at 720).
+Gradient features (slopes, curvatures) are more informative for long-range prediction.
+**v44 at pred=720 beats xPatch (0.442 vs 0.446) and GFMixer (0.446).**
+
+### v45: FreDN-Inspired Architecture (TESTING)
+
+Combines three innovations:
+1. Learnable Frequency Disentangler (replaces moving average decomposition)
+2. Full-spectrum ReIm Block (replaces top-25 FrequencyExtrapolation)
+3. TGB from v44 (temporal gradient correction)
+
+Architecture: Input → RevIN → FFT → FreqDisentangler(σ(M)) → trend/seasonal split
+- Trend: iFFT → PatchMLP + Linear residual → prediction
+- Seasonal: ReIm MLP (shared weights on real/imag) → iFFT → prediction
+- TGB: gradient correction on raw input
+- Output = trend + seasonal + gradient → RevIN denorm
+
+**Results:** (pending, experiments running)
