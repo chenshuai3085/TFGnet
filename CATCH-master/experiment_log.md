@@ -1616,10 +1616,10 @@ At pred=720 (freq_out=361): FreqExtrap handles it → we win (-2.2%)
 | v64 wide skip | d_hidden=96+skip+drop | 0.376 | 0.412 | 0.438 | 0.451 |
 | v65 freq-only | No PatchMLP/disentangler | 0.373 | 0.412 | 0.439 | 0.444 |
 | v66 FITS-direct | Single linear, freq-only | 0.366 | 0.405 | 0.431 | 0.441 |
-| v67 specdrop | v46 + SpectralDropout | pending | pending | pending | pending |
-| v68 adaptive | v46 + adaptive d_hidden | pending | pending | pending | pending |
-| v69 filternet | Input-grid filter + time proj | pending | pending | pending | pending |
-| v70 samegrid | Input-grid MLP + time proj | pending | pending | pending | pending |
+| v67 specdrop | v46 + SpectralDropout | 0.362 | 0.403 | 0.425 | 0.436 |
+| v68 adaptive | v46 + adaptive d_hidden | 0.362 | 0.404 | 0.432 | 0.436 |
+| v69 filternet | Input-grid filter + time proj | 0.371 | 0.411 | 0.433 | 0.438 |
+| v70 samegrid | Input-grid MLP + time proj | 0.368 | 0.404 | 0.430 | 0.435 |
 | xPatch target | — | 0.355 | 0.381 | 0.398 | 0.446 |
 
 ### Key Findings:
@@ -1628,10 +1628,16 @@ At pred=720 (freq_out=361): FreqExtrap handles it → we win (-2.2%)
    Combined with near-zero MLP init, model can't escape before early stopping.
 2. **Time branch IS needed**: v65 (freq-only) is uniformly 2.5-3.3% worse than v46.
    PatchMLP contributes genuine value, not dead weight.
-3. **SpectralDropout bug in v63-v66**: Applied to BOTH ReIm and FreqExtrap paths.
-   Fixed in v67/v68 to only apply to ReIm input.
-4. **NEW paradigm (v69/v70)**: Process on input frequency grid, project in time domain.
-   This avoids the cross-grid mapping problem that all v46-v68 ReIm variants face.
+3. **SpectralDropout is neutral**: v67 matches v46 exactly across all horizons.
+   The model is not overfitting — regularization doesn't help.
+4. **Bottleneck hypothesis DISPROVEN**: v68 (adaptive d_hidden=max(64,freq_out)) doesn't
+   improve and even degrades at pred=336 (+0.7%). The ReIm compression is not the issue.
+5. **Input-grid paradigm doesn't help**: v69 (element-wise filter) and v70 (MLP on input
+   grid + time projection) both worse than v46's cross-grid ReIm. The cross-grid approach
+   is not ill-posed in practice — it works fine.
+6. **v46 is at a genuine local optimum**: 9 architectural variants (v62-v70) all fail to
+   improve. The 1.9-6.9% gap to xPatch is likely structural (e.g. patch design, attention
+   mechanism, or fundamentally different approach needed).
 
 ### Papers read this phase:
 1. **PatchMLP (AAAI 2025)**: Multi-scale patch embedding + latent-space decomposition
