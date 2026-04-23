@@ -169,9 +169,15 @@ class Exp_Long_Term_Forecast(Exp_Basic):
                             else:
                                 loss_mse = criterion(outputs, batch_y)
 
-                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10', 'TFGNet_v10b', 'TFGNet_v10c', 'TFGNet_v11', 'TFGNet_v11b', 'TFGNet_dlinear', 'TFGNet_v12', 'TFGNet_v13', 'TFGNet_v14', 'TFGNet_v15', 'TFGNet_v16', 'TFGNet_v17', 'TFGNet_v17b', 'TFGNet_v18', 'TFGNet_v18b', 'TFGNet_v19', 'TFGNet_v20', 'TFGNet_v20b', 'TFGNet_v21', 'TFGNet_v21b', 'TFGNet_v22', 'TFGNet_v23', 'TFGNet_v24', 'TFGNet_v25', 'TFGNet_v26', 'TFGNet_v26b', 'TFGNet_v27', 'TFGNet_v28', 'TFGNet_v28b', 'TFGNet_v29', 'TFGNet_v29b', 'TFGNet_v30', 'TFGNet_v30b', 'TFGNet_v31', 'TFGNet_v32', 'TFGNet_v33', 'TFGNet_v33b', 'TFGNet_v34', 'TFGNet_v35', 'TFGNet_v33c', 'TFGNet_v36', 'TFGNet_v37', 'TFGNet_v38', 'TFGNet_v39', 'TFGNet_v40', 'TFGNet_v41', 'TFGNet_v42', 'TFGNet_v43', 'TFGNet_v44', 'TFGNet_v45', 'TFGNet_v46']:
+                            if self.args.model in ['TFGNet_v7', 'TFGNet_v8', 'TFGNet_v8b', 'TFGNet_v8c', 'TFGNet_v9', 'TFGNet_v8d', 'TFGNet_v8e', 'TFGNet_v10', 'TFGNet_v10b', 'TFGNet_v10c', 'TFGNet_v11', 'TFGNet_v11b', 'TFGNet_dlinear', 'TFGNet_v12', 'TFGNet_v13', 'TFGNet_v14', 'TFGNet_v15', 'TFGNet_v16', 'TFGNet_v17', 'TFGNet_v17b', 'TFGNet_v18', 'TFGNet_v18b', 'TFGNet_v19', 'TFGNet_v20', 'TFGNet_v20b', 'TFGNet_v21', 'TFGNet_v21b', 'TFGNet_v22', 'TFGNet_v23', 'TFGNet_v24', 'TFGNet_v25', 'TFGNet_v26', 'TFGNet_v26b', 'TFGNet_v27', 'TFGNet_v28', 'TFGNet_v28b', 'TFGNet_v29', 'TFGNet_v29b', 'TFGNet_v30', 'TFGNet_v30b', 'TFGNet_v31', 'TFGNet_v32', 'TFGNet_v33', 'TFGNet_v33b', 'TFGNet_v34', 'TFGNet_v35', 'TFGNet_v33c', 'TFGNet_v36', 'TFGNet_v37', 'TFGNet_v38', 'TFGNet_v39', 'TFGNet_v40', 'TFGNet_v41', 'TFGNet_v42', 'TFGNet_v43', 'TFGNet_v44', 'TFGNet_v45', 'TFGNet_v46', 'TFGNet_v47', 'TFGNet_v48', 'TFGNet_v49', 'TFGNet_v50', 'TFGNet_v51']:
                                 aux_loss = complex_z
                                 loss = loss_mse + aux_loss
+                                # Frequency-domain auxiliary loss for v47+ (disabled: too large relative to main loss)
+                                # if self.args.model in ['TFGNet_v47']:
+                                #     pred_freq = torch.fft.rfft(outputs.float(), dim=1)
+                                #     true_freq = torch.fft.rfft(batch_y.float(), dim=1)
+                                #     freq_loss = torch.nn.functional.l1_loss(pred_freq.abs(), true_freq.abs())
+                                #     loss = loss + 0.01 * freq_loss
                             elif self.args.model == 'TFGNet_v6':
                                 # TFGNet_v6: complex_z is log_var for probabilistic loss
                                 log_var = complex_z

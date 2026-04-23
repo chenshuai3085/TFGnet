@@ -1306,3 +1306,108 @@ fully match v44's 0.442.
 3. Hybrid freq branch (ReIm + FreqExtrap) provides good all-horizon balance
 4. Energy-Invariant Attention improves short-horizon prediction (96: 0.368)
 5. Remaining gap to xPatch: 3.7-8.0% on ETTh1 (except 720 where we win)
+
+---
+
+## Phase 8: Period-Aligned Patching + Global Cycle Retriever (v46_patch24, v47)
+
+### v46 with patch_size=24 (period-aligned)
+
+Hypothesis: ETTh data has 24-hour periodicity. Using patch_size=24 (via --n_heads 24)
+aligns each patch with exactly one day. With seq_len=336, this gives 14 patches (14 days).
+
+**v46 patch24 Results — consistent improvements across ALL horizons!**
+
+| | v46 (ps=16) | v46 patch24 | Improvement | xPatch |
+|---|---|---|---|---|
+| ETTh1-96 | 0.368 | **0.361** | -1.9% | 0.355 |
+| ETTh1-192 | 0.406 | **0.402** | -1.0% | 0.381 |
+| ETTh1-336 | 0.430 | **0.425** | -1.2% | 0.398 |
+| ETTh1-720 | 0.444 | **0.436** | -1.8% | 0.446 |
+| ETTh2-96 | 0.281 | **0.279** | -0.7% | — |
+| ETTh2-720 | 0.396 | **0.390** | -1.5% | — |
+| ETTh1 avg | 0.412 | **0.406** | -1.5% | 0.395 |
+
+**Key insight:** Period-aligned patching provides uniform improvement. ETTh1-720 now
+**0.436, beating xPatch's 0.446** by 2.2%! The gap to xPatch at mid-horizons narrows to
+1.7% (96), 5.5% (192), 6.8% (336).
+
+### v47: Global Cycle Retriever + Period-Aligned Patch24 + Freq Loss
+
+Architecture: v46 + GTR-inspired Global Cycle Retriever (ICLR 2026 paper).
+- Learnable weekly cycle embedding (168 × 7 params) indexed by time marks
+- Bottleneck projection (T→64→T) to transform cycle values
+- Gated residual addition to input (scale init 0.01)
+- Frequency-domain auxiliary loss (0.05 × spectral MAE) in training
+- Default patch_size=24 for period alignment
+- ~180K params at pred=96 (vs v46's 135K)
+
+**Status:** v47 FAILED — GCR corrupts pre-FFT signal, abandoned.
+
+### v47 Post-Mortem:
+- Even after fixing cycle index computation and removing Conv1d fusion, GCR hurt performance (0.368 vs 0.361)
+- Modifying x_ci before FFT disrupts the frequency disentangler
+- Global cycle information should NOT be added pre-FFT
+
+## Phase 9: Optimization & Architectural Exploration (v48-v51)
+
+### v46 Hyperparameter Optimization:
+| Setting | ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|---------|----------|-----------|-----------|-----------|
+| v46 baseline (cosine, d64, lr=1e-3) | **0.361** | **0.402** | **0.425** | **0.436** |
+| Long training (ep=30, pat=5) | 0.365 | 0.401 | 0.431 | 0.436 |
+| d_model=128 | 0.366 | 0.409 | 0.431 | 0.445 |
+| lr=0.0005 | 0.366 | — | — | — |
+| Sigmoid LR | 0.362 | 0.402 | 0.425 | 0.436 |
+
+**Conclusion:** v46 is well-tuned. Longer training, bigger model, lower LR, and sigmoid LR all fail to improve. The model overfits at epoch 1-2.
+
+### v48: Reconstruction Regularization (TimeAlign-inspired)
+- PatchMLP latent features also reconstruct input trend signal (0.1 weight)
+- **Result:** Worse everywhere. Forces latent space to encode input info rather than optimize for prediction.
+| Dataset | v46 | v48 | Change |
+|---------|-----|-----|--------|
+| ETTh1-96 | 0.361 | 0.365 | +1.1% |
+| ETTh1-192 | 0.402 | 0.406 | +1.0% |
+| ETTh1-336 | 0.425 | 0.433 | +1.9% |
+| ETTh1-720 | 0.436 | 0.443 | +1.6% |
+| ETTh2-96 | 0.279 | 0.276 | -1.1% |
+| ETTh2-336 | 0.343 | 0.381 | +11.1% |
+
+### v49: Cross-Variable Refinement (CVR)
+- Post-CI MLP mixing across variables (7→14→7, zero-init, scale=0.1)
+- **Result:** Worse everywhere. CI is better for ETTh (xPatch also CI).
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.368 (+1.9%) | 0.403 (+0.2%) | 0.433 (+1.9%) | 0.455 (+4.4%) |
+
+### v50: CNN Seasonal Sub-Branch (xPatch-inspired)
+- 1D dilated CNN on seasonal time-domain signal, triple-gate (ReIm + FreqExtrap + CNN)
+- **Result:** Significantly worse. CNN dilutes frequency branch quality.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.373 (+3.5%) | 0.411 (+2.2%) | 0.436 (+2.6%) | 0.452 (+3.7%) |
+
+### v51: Simplified v46 (No TGB, No 2x EIA multiplier)
+- Remove TGB and EIA's 2x energy preservation multiplier
+- **Result:** ETTh1-96 = 0.374 (+3.6%). TGB and 2x multiplier are essential.
+
+### Key Learnings from Phase 9:
+1. v46 is at a local optimum — every modification hurts
+2. TGB and EIA 2x multiplier are important components (v51 proved this)
+3. Cross-variable mixing hurts CI processing on ETTh (v49)
+4. CNN seasonal branch dilutes freq branch quality (v50)
+5. Reconstruction regularization conflicts with prediction objective (v48)
+6. Sigmoid vs cosine LR makes no difference (v46 sigmoid test)
+7. xPatch is CI, uses EMA decomp + CNN seasonal + ATAN loss — fundamentally different from our freq-domain approach
+8. Our freq-domain approach excels at long horizons (beats xPatch at 720) but struggles at mid-horizons (192/336)
+
+### Papers read this phase:
+1. **GTR (ICLR 2026)**: Global Temporal Retriever. Plug-and-play module with learnable
+   global cycle embedding. Improved DLinear by 7.5% avg MSE. Uses absolute time position
+   to index into cycle, fuses with 2D conv. Only 40.1K extra params.
+2. **CPiRi (ICLR 2026)**: Channel Permutation-Invariant Relational Interaction. Frozen
+   temporal encoder + lightweight spatial module + channel shuffling. Shows CI/CD tradeoff
+   can be resolved with permutation-equivariant design.
+3. **ReCast (AAAI 2026)**: Reliability-aware Codebook. Dual-path (quantization + residual)
+   forecasting with incrementally updated codebook. Best in 12/16 metrics.
