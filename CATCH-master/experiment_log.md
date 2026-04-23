@@ -1581,6 +1581,58 @@ At pred=720 (freq_out=361): FreqExtrap handles it → we win (-2.2%)
 - At pred=192: 16K ReIm params (similar to v46's 17K, but no information loss)
 - 104K params (freq-only architecture)
 
+### v67: v46 + SpectralDropout Only (no skip connection)
+- Isolates the effect of SpectralDropout from the frequency skip connection
+- IMPORTANT FIX: dropout applied ONLY to ReIm input, NOT FreqExtrap path
+- v63/v64/v65/v66 all had a bug: SpectralDropout was applied to both paths
+- 207K params (same as v46, dropout adds no params)
+
+### v68: Adaptive ReIm Bottleneck + SpectralDropout
+- d_hidden = max(64, freq_out): widens only where bottleneck exists
+- pred=96: d_hidden=64 (same as v46), pred=192: 97, pred=336: 169, pred=720: 361
+- SpectralDropout (p=0.15) only on ReIm path (not FreqExtrap)
+
+### v69: FilterNet-Inspired Frequency Filter + Time Projection (NEW PARADIGM)
+- KEY INSIGHT: All successful freq-domain models (FilterNet, FreTS, FITS) process
+  on the INPUT frequency grid, then project to pred_len in time domain
+- v46's ReIm maps freq_in → d_hidden → freq_out (cross-grid = ill-posed)
+- v69 uses: element-wise learnable filter on input grid → IFFT → Linear(seq_len → pred_len)
+- Avoids frequency resolution mismatch entirely
+- 255K params
+
+### v70: Same-Grid ReIm MLP + Time Projection
+- Like v69 but with 2-layer MLP (cross-frequency interaction) instead of element-wise filter
+- freq_in → d_hidden → freq_in (same grid) → IFFT → Linear → pred_len
+- Inspired by FreTS (NeurIPS 2023): complex-valued MLP for richer processing
+- 276K params
+
+### Phase 12 Results (ETTh1, seq_len=336, ATAN_MAE loss, n_heads=24)
+
+| Version | Key Change | ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|---------|-----------|----------|-----------|-----------|-----------|
+| v46 baseline | — | 0.362 | 0.402 | 0.425 | 0.436 |
+| v62 zero-init | PatchMLP residual | 0.365 | 0.403 | 0.436 | 0.441 |
+| v63 skip+drop | ResidualReIm+SpectralDrop | 0.374 | 0.409 | 0.437 | 0.440 |
+| v64 wide skip | d_hidden=96+skip+drop | 0.376 | 0.412 | 0.438 | 0.451 |
+| v65 freq-only | No PatchMLP/disentangler | 0.373 | 0.412 | 0.439 | 0.444 |
+| v66 FITS-direct | Single linear, freq-only | 0.366 | 0.405 | 0.431 | 0.441 |
+| v67 specdrop | v46 + SpectralDropout | pending | pending | pending | pending |
+| v68 adaptive | v46 + adaptive d_hidden | pending | pending | pending | pending |
+| v69 filternet | Input-grid filter + time proj | pending | pending | pending | pending |
+| v70 samegrid | Input-grid MLP + time proj | pending | pending | pending | pending |
+| xPatch target | — | 0.355 | 0.381 | 0.398 | 0.446 |
+
+### Key Findings:
+1. **Frequency skip connection is WRONG**: Input/output FFTs have different frequency
+   grids (spacing 1/336 vs 1/pred_len). Skip provides semantically wrong warm start.
+   Combined with near-zero MLP init, model can't escape before early stopping.
+2. **Time branch IS needed**: v65 (freq-only) is uniformly 2.5-3.3% worse than v46.
+   PatchMLP contributes genuine value, not dead weight.
+3. **SpectralDropout bug in v63-v66**: Applied to BOTH ReIm and FreqExtrap paths.
+   Fixed in v67/v68 to only apply to ReIm input.
+4. **NEW paradigm (v69/v70)**: Process on input frequency grid, project in time domain.
+   This avoids the cross-grid mapping problem that all v46-v68 ReIm variants face.
+
 ### Papers read this phase:
 1. **PatchMLP (AAAI 2025)**: Multi-scale patch embedding + latent-space decomposition
    (AvgPool on embeddings, not raw data). Ablation shows latent decomp > raw decomp.
@@ -1589,3 +1641,11 @@ At pred=720 (freq_out=361): FreqExtrap handles it → we win (-2.2%)
    Key insights: (a) freq processing loses weak seasonal signals,
    (b) AZCF (adaptive zero-initialized channel fusion) recovers them,
    (c) DCA scales neuron count with √C. Code: github.com/zh1985csuccsu/MDMLP-EIA
+3. **GFMixer (WWW 2026)**: Decoupled TGB + FAB. Two problems: frequency bias (top-k
+   misses low-amplitude), spectral degradation (neural ops distort periodicity).
+   TGB = our TemporalGradientBlock. FAB = rotation-based freq modulation for attention.
+   ETTh1 results: 96=0.353, 192=0.391, 336=0.402, 720=0.446.
+4. **FilterNet (NeurIPS 2024)**: Learnable frequency filters (element-wise multiplication).
+   Key insight: process on input grid, avoid cross-grid mapping. Code: github.com/aikunyi/FilterNet
+5. **FreTS (NeurIPS 2023)**: Complex-valued MLPs in frequency domain. All processing on
+   input grid, final time-domain projection for length change.
