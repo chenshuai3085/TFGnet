@@ -112,6 +112,8 @@ if __name__ == '__main__':
     parser.add_argument('--use_adamw', action='store_true', help='use AdamW optimizer instead of Adam')
     parser.add_argument('--weight_decay', type=float, default=0.0, help='weight decay for AdamW')
     parser.add_argument('--max_norm', type=float, default=0.0, help='gradient clipping max norm (0=disabled)')
+    parser.add_argument('--use_fredf', action='store_true', help='add FreDF frequency-domain loss (ICLR 2025)')
+    parser.add_argument('--lambda_fredf', type=float, default=0.1, help='weight for FreDF loss')
 
     # TFGNet v7
     parser.add_argument('--lambda_recon', type=float, default=0.1, help='weight for reconstruction loss')
