@@ -2572,3 +2572,76 @@ with minimal parameter overhead.
 3. ETTm2 is v105's weakest dataset — slight regressions at pred=96/192/720
 4. v105 significantly narrows the gap to xPatch on ETTh2 (from 22% to 20% at pred=96, from 8% to 0.5% at pred=336)
 5. Overall -0.7% improvement over v46 with only ~3K extra parameters
+
+---
+
+## Phase 5: Architecture & Recipe Optimization (v107-v114)
+
+### v107-v108: Channel-Adaptive Features (failed)
+- v107: Channel-Adaptive MLP (channel-specific branch selection) — abandoned
+- v108: Channel-Balanced Regularization — abandoned
+
+### v109: Spectral Prototype Memory (failed)
+Replaced ReImBlock with cross-attention over K=12 learned input→output spectrum prototypes.
+
+| Dataset | v105 baseline | v109 |
+|---------|-------------|------|
+| ETTh1-96 | 0.3632 | 0.3643 (+0.3%) |
+| ETTh2-96 | 0.2750 | 0.2790 (+1.5%) |
+
+**Conclusion**: Soft attention over prototypes blurs frequency-specific detail. Abandoned.
+
+### v110: Multi-Resolution Frequency Bands (failed)
+Split spectrum into low/mid/high bands with separate MLPs, cross-band interaction.
+
+| Dataset | v105 baseline | v110 |
+|---------|-------------|------|
+| ETTh1-96 | 0.3632 | 0.3661 (+0.8%) |
+| ETTh2-96 | 0.2750 | 0.2780 (+1.1%) |
+
+**Conclusion**: Splitting frequency bands loses inter-band coherence. Abandoned.
+
+### Training Recipe Discovery
+Research into xPatch and interPDN training recipes revealed:
+- xPatch: bs=2048, lr=0.0001, 100 epochs, AdamW, sigmoid schedule
+- interPDN: bs=1024, lr=0.0001, 100 epochs
+- Our default: bs=32, lr=0.001, 15 epochs, Adam
+
+**Key insight: The gap to SOTA is primarily about training recipe, not architecture.**
+
+### v105 Recipe Sweep
+
+| Config | ETTh1-96 | ETTh2-96 | Notes |
+|--------|----------|----------|-------|
+| v105 baseline (bs=32, lr=0.001, Adam) | 0.3632 | **0.2750** | Reference |
+| Recipe1 (lr=0.0005, AdamW, wd=0.01, cosine, p=10) | **0.3587** | 0.2784 | ETTh1 best! |
+| Recipe2 (lr=0.0003, sigmoid, wd=0.01, p=15) | 0.3610 | 0.2778 | Mixed |
+
+**Conclusion**: Recipe1 significantly improves ETTh1 (0.3587 approaches xPatch 0.355) but slightly hurts ETTh2. Weight decay may be too aggressive for ETTh2.
+
+### v111: Classification-as-Regression C2R Head (failed)
+Inspired by interPDN: outputs K=25 logits per timestep → softmax → expected value over normal quantile support points. Tested with Recipe1 settings.
+
+| Dataset | Recipe1 alone | v111 (C2R + Recipe1) |
+|---------|-------------|------|
+| ETTh1-96 | 0.3587 | 0.3590 (no improvement) |
+| ETTh2-96 | 0.2784 | 0.2785 (no improvement) |
+
+**Conclusion**: C2R head provides zero benefit. The gap is not about the output head.
+
+### ETTh2 Non-Stationarity Analysis
+Research revealed critical insight: ETTh2 has 5.4x higher distribution drift than ETTh1 (KL divergence 1.40 vs 0.26). The frequency branch provides zero benefit on ETTh2 at pred=96 due to non-stationarity. Methods that excel on ETTh2 (xPatch, interPDN) use EMA decomposition and/or probabilistic outputs.
+
+### v112: EMA Decomposition + RevIN Affine (testing)
+Replaces FFT-based FrequencyDisentangler with EMA decomposition (α=0.3, learnable) and enables RevIN affine=True. Tests xPatch's two key design choices.
+
+### v113: RevIN Affine=True Only (testing)
+Isolates the effect of RevIN affine=True from v105.
+
+### v114: Adaptive Frequency Bypass (testing)
+RevIN affine=True + non-stationarity detector (5-dim stats) + TrendCNN + eia_bias initialized positive (trend-dominant default). Designed to allow the model to bypass the frequency branch for non-stationary inputs like ETTh2. ~183K params.
+
+### Also testing:
+- v105 wd=0: AdamW without weight decay (test if wd hurts ETTh2)
+- v105 bs=256, lr=0.0001: Large batch test (closer to xPatch regime)
+- v105 bs=512, lr=0.0001: Even larger batch test
