@@ -1461,16 +1461,78 @@ degenerated into a single-branch freq-domain model. This explains why:
 |----------|-----------|-----------|-----------|
 | 0.361 (=) | 0.408 (+1.5%) | 0.425 (=) | 0.437 (+0.2%) |
 
-### v56: Wider+Deeper ReIm Block (no bottleneck)
-- 3-layer ReIm MLP with adaptive hidden dim, residual connection
-- **Hypothesis:** ReIm bottleneck (169→64→97) loses mid-freq information
-- **Running...**
+### v56: Wider+Deeper ReIm Block
+- 3-layer ReIm MLP with adaptive hidden dim (cap=128), skip connection when freq_in==freq_out
+- **Result:** Helps at 192 only, hurts at 336/720. Skip connection is harmful.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.365 (+1.1%) | 0.402 (=) | 0.434 (+2.1%) | 0.445 (+2.1%) |
 
 ### v57: Weak Seasonal Recovery via AZCF (MDMLP-EIA inspired)
-- Add time-domain weak seasonal MLP to capture signals lost by freq processing
-- AZCF: y_seasonal = y_strong + alpha * y_weak (alpha init=0)
-- Zero init means model starts from exact v46 behavior
-- **Queued**
+- Time-domain weak seasonal MLP + AZCF: y = y_strong + alpha * y_weak (alpha init=0)
+- **Result:** All neutral/worse. Simple 2-layer MLP can't capture what freq misses.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.362 (+0.3%) | 0.403 (+0.2%) | 0.427 (+0.5%) | 0.440 (+0.9%) |
+
+---
+
+## Phase 11: Bottleneck Analysis & Architecture Experiments (v58-v62)
+
+### Key insight: v46 is at a strong local optimum
+After 12 failed attempts to improve v46 (v47-v57), we identified two potential bottlenecks:
+1. **Degenerate disentangler**: sends ~97% to seasonal, PatchMLP gets near-zero input
+2. **ReIm hidden dim=64**: bottleneck when freq_out > 64 (pred=192: 97, pred=336: 169)
+
+### v58: Full-Signal Dual Pathway (no decomposition)
+- Removed disentangler entirely; both PatchMLP and freq branch get full signal
+- ReIm d_hidden proportional to max(freq_in, freq_out)
+- **Result: MAJOR REGRESSION.** Decomposition IS essential—even degenerate disentangler helps.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.382 (+5.8%) | 0.418 (+4.0%) | 0.446 (+4.9%) | 0.453 (+3.9%) |
+
+**Critical finding:** Without decomposition, the two branches interfere. The EIA gate (β=0.5 at init) gives equal weight to both, causing destructive interaction.
+
+### v59: Latent Frequency Processing (MDMLP-EIA inspired)
+- Radical departure: patch embed → FFT on tokens → FreMLP → IFFT → output
+- Overlapping patches (stride=12), 27 patches, FreMLP on 14 latent frequencies
+- **Result (partial):** 96=0.371 (+2.8%). Worse so far.
+
+### v60: v46 + Proportional ReIm Hidden Dim
+- ONLY change: ReIm d_hidden = min(256, max(freq_in, freq_out)+32) instead of 64
+- **Result: OVERFITTING.** Wider ReIm hurts at 96/192/336, helps at 720 only.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.365 (+1.1%) | 0.409 (+1.7%) | 0.432 (+1.6%) | 0.429 (-1.6%) |
+
+**Critical finding:** The d_hidden=64 bottleneck acts as REGULARIZATION on the small 8K training set. More capacity = overfitting.
+
+### v61: v46 + Overlapping Patches
+- PatchMLP with stride=patch_size//2 (50% overlap), 27 patches vs 14
+- **Result:** Worse at all horizons except 720. More patches don't help when PatchMLP gets near-zero input.
+| ETTh1-96 | ETTh1-192 | ETTh1-336 | ETTh1-720 |
+|----------|-----------|-----------|-----------|
+| 0.364 (+0.8%) | 0.404 (+0.5%) | 0.435 (+2.4%) | 0.435 (-0.2%) |
+
+### v62: Zero-Init Residual PatchMLP (QUEUED)
+- Key idea: keep disentangler for freq branch, but PatchMLP processes FULL signal
+- y = y_freq + alpha * y_patchmlp (alpha init=0 → starts as pure freq model)
+- Unlike v58 (EIA 50/50 fusion), this starts from freq-only and gradually adds corrections
+
+### Phase 11 Summary: Architecture is NOT the bottleneck
+| Version | Change | 96 | 192 | 336 | 720 | Verdict |
+|---------|--------|-----|-----|-----|-----|---------|
+| v46 base | — | 0.361 | 0.402 | 0.425 | 0.436 | baseline |
+| v58 no decomp | remove disentangler | 0.382 | 0.418 | 0.446 | 0.453 | much worse |
+| v60 wider ReIm | d_hidden=201 | 0.365 | 0.409 | 0.432 | **0.429** | overfits except 720 |
+| v61 overlap | stride=12 | 0.364 | 0.404 | 0.435 | 0.435 | worse |
+
+**Key learnings:**
+1. Decomposition is essential (even degenerate disentangler helps)
+2. ReIm bottleneck serves as regularization on small datasets
+3. Architecture changes consistently fail → try hyperparameter tuning next
+4. ATAN_MAE loss weights early time steps → might explain weak 192/336
 
 ### Papers read this phase:
 1. **PatchMLP (AAAI 2025)**: Multi-scale patch embedding + latent-space decomposition
