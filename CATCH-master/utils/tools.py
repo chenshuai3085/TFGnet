@@ -43,6 +43,12 @@ def adjust_learning_rate(optimizer, epoch, args):
             progress = (epoch - warmup_epochs) / max(1, total_epochs - warmup_epochs)
             lr = min_lr + 0.5 * (args.learning_rate - min_lr) * (1 + math.cos(math.pi * progress))
         lr_adjust = {epoch: lr}
+    elif args.lradj == 'sigmoid':
+        total_epochs = args.train_epochs
+        mid = total_epochs * 0.6
+        k = 10.0 / total_epochs
+        lr = args.learning_rate / (1.0 + math.exp(k * (epoch - mid)))
+        lr_adjust = {epoch: lr}
     else:
         return
     if epoch in lr_adjust.keys():

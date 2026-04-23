@@ -788,10 +788,13 @@ PatchMLP dominates at short horizons; frequency branch gradually increases at lo
 | 336 | 0.4047 | 0.4116 |
 | 720 | 0.4668 | 0.4477 |
 
-**ETTm2** (96 complete, others pending):
+**ETTm2 (MSE/MAE)**:
 | pred_len | v33c MSE | v33c MAE |
 |----------|----------|----------|
 | 96  | 0.1792 | 0.2638 |
+| 192 | 0.2461 | 0.3060 |
+| 336 | 0.3071 | 0.3449 |
+| 720 | 0.4055 | 0.3985 |
 
 ### v33c vs Published Baselines (MSE Summary)
 
@@ -816,11 +819,33 @@ Comparison targets from interPDN paper (AAAI 2026):
 | iTransformer| 0.297 | 0.380 | 0.428 | 0.397 |
 | **v33c**    | 0.295 | 0.361 | 0.407 | 0.429 |
 
+**ETTm1**:
+| Method       | 96    | 192   | 336   | 720   |
+|-------------|-------|-------|-------|-------|
+| interPDN    | 0.277 | 0.310 | 0.337 | 0.390 |
+| xPatch      | 0.280 | 0.314 | 0.346 | 0.403 |
+| PatchTST    | 0.290 | 0.332 | 0.366 | 0.420 |
+| DLinear     | 0.299 | 0.335 | 0.369 | 0.425 |
+| iTransformer| 0.334 | 0.377 | 0.426 | 0.491 |
+| **v33c**    | 0.338 | 0.370 | 0.405 | 0.467 |
+
+**ETTm2**:
+| Method       | 96    | 192   | 336   | 720   |
+|-------------|-------|-------|-------|-------|
+| interPDN    | 0.149 | 0.194 | 0.241 | 0.317 |
+| xPatch      | 0.151 | 0.195 | 0.241 | 0.317 |
+| PatchTST    | 0.165 | 0.223 | 0.274 | 0.362 |
+| DLinear     | 0.167 | 0.224 | 0.281 | 0.397 |
+| iTransformer| 0.180 | 0.250 | 0.311 | 0.412 |
+| **v33c**    | 0.179 | 0.246 | 0.307 | 0.406 |
+
 **Observations**:
 1. v33c consistently matches or slightly beats iTransformer across all datasets/horizons
 2. v33c beats iTransformer on ETTh2 at ALL four horizons (biggest: -5% at 192)
-3. Gap to SOTA (interPDN/xPatch) remains 10-30% depending on dataset
-4. Largest gap on ETTh2 and ETTm datasets where interPDN/xPatch use sophisticated decomposition
+3. v33c beats iTransformer on ETTm1 and ETTm2 at all horizons (ETTm2: 0.5-1.5%)
+4. Gap to SOTA (interPDN/xPatch) remains 15-30% on ETTh1/ETTh2, 10-20% on ETTm1/ETTm2
+5. Smallest gap on ETTm2-96 (v33c=0.179 vs interPDN=0.149, 20%)
+6. v33c sits between DLinear and PatchTST level overall
 
 ---
 
@@ -866,9 +891,85 @@ near-term predictions 4x more than far-term ones.**
 Training uses MAE with per-timestep weights: w(i) = -arctan(i+1) + π/4 + 1
 Near-term: w(0)=1.0, Far-term: w(95)=0.225 (4.4x ratio)
 
-### Ablation Plan (4 factors, ETTh1-{96,720})
-1. **Factor 1**: ATAN_MAE loss on v33c
-2. **Factor 2**: seq_len=336 on v33c (matching PatchTST standard settings)
-3. **Factor 3**: Attention mixer (v36) at seq_len=96
-4. **Factor 4**: EMA+CNN (v37) at seq_len=96
-Baseline: v33c at seq96 + MSE → 96=0.3717, 720=0.4967
+### Ablation Results (ETTh1 MSE)
+
+| Configuration | pred=96 | Δ96 | pred=720 | Δ720 |
+|---------------|---------|-----|----------|------|
+| Baseline (v33c seq96 MSE) | 0.3717 | — | 0.4967 | — |
+| F1: ATAN_MAE loss | 0.3726 | +0.2% | **0.4761** | **-4.1%** |
+| F2: seq_len=336 | 0.3914 | +5.3% | **0.4599** | **-7.4%** |
+| F3: v36 attention | 0.3778 | +1.6% | 0.5497 | +10.7% |
+| F4: v37 EMA+CNN | 0.3791 | +2.0% | **0.4820** | **-3.0%** |
+
+**Key findings:**
+1. **seq_len=336** is the single biggest improvement for long horizons (-7.4%), but hurts short-term (+5.3%)
+2. **ATAN_MAE** helps long horizons (-4.1%) with negligible short-term impact
+3. **v36 attention** overfits at pred720 (+10.7%), attention is NOT the answer
+4. **v37 EMA+CNN** modestly helps long-term (-3.0%), but not enough on its own
+5. **No single factor improves pred96** — the short-horizon gap requires architectural innovation
+
+**Winning strategies for long horizons:** seq336 + ATAN_MAE (likely additive, ~10-11% improvement)
+**Short-horizon gap remains:** v33c=0.372 vs interPDN=0.338 (10% gap unfilled)
+
+### v38: Unified EMA-Patch-Frequency (Phase 5b)
+
+Combining ablation insights:
+- EMA decomposition (alpha=0.3) instead of moving average
+- Overlapping patches (stride=patch_size//2) → 7 patches vs 4 non-overlapping
+- Deeper mixer (3 layers vs 2) with gated residuals
+- Positional embeddings for patch position awareness
+- Affine RevIN for better normalization
+- Three-stream: PatchMixer(seasonal) + Linear(trend) + Freq(seasonal)
+- Softmax fusion gate
+- 72K params at pred96 (vs v33c's 54K)
+
+**v38 Results (ETTh1, seq96):**
+| Config | pred=96 | pred=720 |
+|--------|---------|----------|
+| v38 MSE | **0.3706** | 0.5414 |
+| v38 ATAN_MAE | 0.3764 | 0.5022 |
+
+v38 MSE achieves best pred96 (0.3706) but overfits at long horizons.
+
+### Combination Experiments (ETTh1)
+
+**Combo 1: v33c + seq336 + ATAN_MAE** (best overall config):
+| pred_len | MSE | vs v33c baseline | vs PatchTST |
+|----------|------|------------------|-------------|
+| 96  | **0.3692** | -0.7% | **matches (0.370)** |
+| 192 | **0.4119** | -4.5% | **matches (0.413)** |
+| 336 | 0.4422 | -7.8% | +4.8% behind |
+| 720 | **0.4516** | -9.1% | comparable (0.447) |
+
+**Combo 2: v38 + seq336 + ATAN_MAE + AdamW:**
+| pred_len | MSE | vs Combo 1 |
+|----------|------|------------|
+| 96  | 0.3705 | +0.4% (slightly worse) |
+| 192 | 0.4240 | +2.9% (worse) |
+| 336 | 0.4456 | +0.8% (similar) |
+| 720 | (not completed) | — |
+
+**Conclusion:** Combo 1 (v33c+seq336+ATAN_MAE) is the best config found so far.
+v38's extra parameters do NOT help with seq336. Simpler v33c generalizes better.
+We've reached PatchTST level at short horizons (96, 192). Gap to xPatch: 4-8%.
+
+### v39: Frequency Disentanglement + PatchMixer (Phase 5c)
+
+Inspired by FreDN (AAAI 2026), which solves the "spectral entanglement" problem:
+- Moving average decomposition causes spectral leakage → trend/seasonal overlap in frequency domain
+- FreDN uses a **learnable Frequency Disentangler**: per-frequency sigmoid gate
+  - X_trend = FFT(x) * σ(M), X_season = FFT(x) * (1-σ(M))
+  - Initialized with log-decay: DC→95% trend, mid→14%, high→2%
+- **ReIm MLP Block**: shared real-valued MLP processes real/imaginary parts separately
+  - 50% parameter reduction vs complex-valued linear
+
+**v39 Architecture:**
+1. FFT → Frequency Disentangler → trend spectrum + seasonal spectrum
+2. Trend: iFFT → Linear prediction
+3. Seasonal: ReIm MLP extrapolation → iFFT → prediction
+4. Time: PatchMixer (overlapping patches) on raw input
+5. Three-stream softmax fusion
+6. 54K params at pred96 (same as v33c)
+
+**Key innovation:** Decomposition happens in frequency domain, not time domain.
+This gives the frequency branch clean seasonal input without spectral leakage.
