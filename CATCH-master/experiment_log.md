@@ -1070,3 +1070,89 @@ v33c wins 10/16, v39 wins 3/16, tied 3/16.
 - Long horizons (720): competitive with PatchTST/xPatch on most datasets
 - ETTh2 largest gap — this dataset benefits most from sophisticated decomposition
 - interPDN consistently 5-15% ahead — its probabilistic approach may be the key differentiator
+
+### v40: EMA Decomposition + Codebook-PatchMixer (Phase 6a)
+
+**Key innovations:**
+1. **Learnable EMA decomposition**: vectorized conv1d with learnable alpha (sigmoid param).
+   Replaces fixed moving average. Formula: w[k] = alpha * (1-alpha)^k
+2. **Patch Codebook** (ReCast-inspired): K=32 learnable prototypes with straight-through
+   estimator for gradient flow. Commitment loss + diversity loss prevent collapse.
+3. **CNN-MLP MixerBlock**: Depthwise conv1d for local inter-patch patterns + Linear for
+   global mixing, with learnable sigmoid gate balancing local vs global.
+4. **FrequencyExtrapolation**: top-K frequency extrapolation (from v33c)
+
+**v40 Results (ETTh1, seq336+ATAN_MAE):**
+| pred | v40   | v33c base | delta |
+|------|-------|-----------|-------|
+| 96   | 0.370 | 0.369     | -0.3% |
+| 192  | 0.411 | 0.412     | +0.2% |
+| 336  | 0.438 | 0.442     | +0.9% |
+| 720  | 0.442 | 0.452     | **+2.2%** |
+
+**v40 + AdamW (wd=0.01):** No improvement. ETTh1-96=0.370, ETTh1-720=0.442 (identical).
+
+**Conclusion:** EMA + codebook helps at long horizons (720: -2.2%) but is neutral at short.
+The codebook's prototype quantization may be regularizing the PatchMLP's output.
+88K params at pred96, 320K at pred720.
+
+### v41: Multi-Resolution Decomposition + Adaptive PatchMLP (Phase 6b)
+
+**Key innovations:**
+1. **Multi-scale EMA cascade**: 2 EMA filters (fast α≈0.5, slow α≈0.05) create 3 resolution levels:
+   - fast_seasonal = x - ema_fast(x) → high-frequency local patterns
+   - medium = ema_fast(x) - ema_slow(x) → mid-frequency weekly-scale patterns
+   - trend = ema_slow(x) → long-term trend
+2. **Per-resolution branches**: fast → small PatchMLP, medium → standard PatchMLP, trend → Linear
+3. **Frequency branch**: FFT extrapolation on full input
+4. **4-way per-horizon softmax fusion**: learned weights per prediction step
+
+**v41 Results (ETTh1, seq336+ATAN_MAE):**
+| pred | v41   | v33c base | v40   | delta vs v33c |
+|------|-------|-----------|-------|---------------|
+| 96   | 0.369 | 0.369     | 0.370 | ≈0%           |
+| 192  | 0.415 | 0.412     | 0.411 | **-0.7%**     |
+| 336  | 0.436 | 0.442     | 0.438 | +1.4%         |
+| 720  | 0.439 | 0.452     | 0.442 | **+2.9%**     |
+
+**v41 Results (ETTh2, seq336+ATAN_MAE):**
+| pred | v41   | v33c base | delta |
+|------|-------|-----------|-------|
+| 96   | 0.279 | 0.282     | +1.1% |
+| 720  | 0.399 | 0.394     | -1.3% |
+
+**Analysis:**
+- Best at ETTh1-720 (0.439, best single-model result at this horizon)
+- Better than v33c at 336 (+1.4%) and 720 (+2.9%)
+- Slightly worse at 192 (-0.7%) — multi-resolution overhead hurts mid-range
+- ETTh2-96 improves (0.279 vs 0.282), but ETTh2-720 regresses
+- 93K params at pred96, 331K at pred720
+
+### Recipe Test: v33c with AdamW + Sigmoid LR + 30 epochs (Phase 6c)
+
+Hypothesis: training recipe (optimizer, LR schedule, more epochs) might matter more than architecture.
+
+**v33c Recipe Results (ETTh1, AdamW wd=0.01 + sigmoid LR + 30ep + ATAN_MAE):**
+| pred | recipe | v33c base | delta |
+|------|--------|-----------|-------|
+| 96   | 0.372  | 0.369     | **-0.8%** |
+| 192  | 0.411  | 0.412     | +0.2%     |
+| 336  | 0.456  | 0.442     | **-3.2%** |
+| 720  | 0.452  | 0.452     | 0%        |
+
+**Conclusion:** Recipe change provides NO benefit. Sigmoid LR + longer training is harmful at
+short horizons (96: -0.8%) and mid-horizons (336: -3.2%). Cosine LR with 15 epochs + early
+stopping is already near-optimal for v33c on ETTh1.
+
+### Phase 6 Summary: Best Results Per Horizon (ETTh1)
+
+| pred | Best model | MSE   | vs xPatch | vs interPDN |
+|------|-----------|-------|-----------|-------------|
+| 96   | v33c/v41  | 0.369 | +3.9%     | +9.2%       |
+| 192  | v40       | 0.411 | +7.9%     | +13.5%      |
+| 336  | v39       | 0.434 | +9.0%     | +14.8%      |
+| 720  | v41       | 0.439 | **-1.6%** | +1.6%       |
+
+**Key takeaway:** We match/beat xPatch at pred720 but the mid-horizon gap (192, 336) at 8-15%
+remains the biggest challenge. Different models excel at different horizons, suggesting the
+optimal architecture depends on the prediction horizon.
