@@ -1249,4 +1249,60 @@ Architecture: Input → RevIN → FFT → FreqDisentangler(σ(M)) → trend/seas
 - TGB: gradient correction on raw input
 - Output = trend + seasonal + gradient → RevIN denorm
 
-**Results:** (pending, experiments running)
+**v45 Results:**
+| | v33c | v44 | v45 | xPatch |
+|---|---|---|---|---|
+| ETTh1-96 | 0.369 | 0.370 | 0.370 | 0.355 |
+| ETTh1-192 | 0.412 | 0.407 | **0.405** | 0.381 |
+| ETTh1-336 | 0.442 | 0.434 | **0.431** | 0.398 |
+| ETTh1-720 | 0.452 | **0.442** | 0.446 | 0.446 |
+| ETTh2-96 | 0.282 | **0.277** | 0.285 | — |
+| ETTh2-720 | 0.394 | 0.394 | 0.400 | — |
+
+**Conclusion:** v45 is best at ETTh1 mid-horizons (192: -1.7% vs v33c, 336: -2.5% vs v33c)
+but loses at ETTh1-720 (0.446 vs v44's 0.442) and ETTh2 (0.285 vs v44's 0.277).
+The learnable disentangler helps with periodic data (ETTh1 mid-horizons) but hurts on
+non-stationary data (ETTh2). The ReIm block struggles with very high-dimensional
+frequency output for pred=720 (361 freq bins).
+
+### v46: Hybrid Frequency + Energy-Invariant Fusion (TESTING)
+
+Addresses v45's weaknesses by:
+1. **Hybrid Freq Branch**: Combines ReIm block (good at mid-horizons) with original
+   FrequencyExtrapolation (good at long horizons) via learnable per-horizon gate.
+2. **Energy-Invariant Attention (EIA)**: Fusion formula `y = 2×(β⊙trend + (1-β)⊙seasonal) + gradient`
+   preserves signal energy (from MDMLP-EIA paper).
+3. Keeps all v45 components: disentangler, PatchMLP, TGB.
+
+**v46 Results:**
+| | v33c | v44 | v45 | v46 | xPatch |
+|---|---|---|---|---|---|
+| ETTh1-96 | 0.369 | 0.370 | 0.370 | **0.368** | 0.355 |
+| ETTh1-192 | 0.412 | 0.407 | **0.405** | 0.406 | 0.381 |
+| ETTh1-336 | 0.442 | 0.434 | 0.431 | **0.430** | 0.398 |
+| ETTh1-720 | 0.452 | **0.442** | 0.446 | 0.444 | 0.446 |
+| ETTh2-96 | 0.282 | **0.277** | 0.285 | 0.281 | — |
+| ETTh2-720 | 0.394 | 0.394 | 0.400 | 0.396 | — |
+| ETTh1 avg | 0.419 | 0.413 | 0.413 | **0.412** | 0.395 |
+
+**Conclusion:** v46 achieves best average ETTh1 MSE (0.412). Best at pred=96 and pred=336.
+The EIA fusion helps at short horizons (96: 0.368 vs v45's 0.370). The hybrid freq branch
+partially recovers v45's weakness at long horizons (720: 0.444 vs v45's 0.446) but doesn't
+fully match v44's 0.442.
+
+**Best per-horizon model (Phase 7):**
+| pred | Best | MSE | vs xPatch | vs Phase 6 best |
+|------|------|-----|-----------|-----------------|
+| ETTh1-96 | v46 | 0.368 | +3.7% | -0.3% (was v33c 0.369) |
+| ETTh1-192 | v45 | 0.405 | +6.3% | -1.5% (was v40 0.411) |
+| ETTh1-336 | v46 | 0.430 | +8.0% | -0.9% (was v39 0.434) |
+| ETTh1-720 | v44 | 0.442 | **-0.9%** | +0.7% (was v41 0.439) |
+| ETTh2-96 | v44 | 0.277 | — | -0.7% (was v41 0.279) |
+| ETTh2-720 | v33c/v44 | 0.394 | — | same |
+
+**Phase 7 key findings:**
+1. Learnable Frequency Disentangler (FreDN-inspired) helps mid-horizons by eliminating spectral leakage
+2. Temporal Gradient Block (GFMixer-inspired) consistently helps long horizons
+3. Hybrid freq branch (ReIm + FreqExtrap) provides good all-horizon balance
+4. Energy-Invariant Attention improves short-horizon prediction (96: 0.368)
+5. Remaining gap to xPatch: 3.7-8.0% on ETTh1 (except 720 where we win)
