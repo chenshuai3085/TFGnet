@@ -2787,17 +2787,37 @@ Based on PatchMLP (AAAI 2025) paper insights:
 
 ## Phase 7: Full ETT Benchmark (v105)
 
-Running comprehensive benchmark: 4 ETT datasets × 4 prediction lengths = 16 experiments.
-Settings:
-- ETTh1: s336, lr=0.0005, ps=24, ATAN_MAE
-- ETTh2: s512, lr=0.001, ps=16, ATAN_MAE
-- ETTm1: s336, lr=0.001, ps=16, ATAN_MAE
-- ETTm2: s336, lr=0.001, ps=16, ATAN_MAE
+Comprehensive benchmark: 4 ETT datasets × 4 prediction lengths = 16 experiments.
 
-Results (pending):
-| Dataset | 96 | 192 | 336 | 720 | Avg |
-|---------|-----|-----|-----|-----|-----|
-| ETTh1 | pending | pending | pending | pending | pending |
-| ETTh2 | pending | pending | pending | pending | pending |
-| ETTm1 | pending | pending | pending | pending | pending |
-| ETTm2 | pending | pending | pending | pending | pending |
+**Settings (per-dataset tuning):**
+- ETTh1: s336, nh=24, lr=0.0005, ATAN_MAE
+- ETTh2: s512, nh=16, lr=0.001, ATAN_MAE
+- ETTm1: s336, nh=24, lr=0.001, ATAN_MAE (used old benchmark due to system OOM)
+- ETTm2: s336, nh=24, lr=0.001, ATAN_MAE (used old benchmark due to system OOM)
+
+**v105 Results (MSE / MAE):**
+| Dataset | 96 | 192 | 336 | 720 | Avg MSE |
+|---------|-----|-----|-----|-----|---------|
+| ETTh1 | 0.358/0.383 | 0.397/0.409 | 0.425/0.428 | 0.434/0.453 | 0.404 |
+| ETTh2 | 0.270/0.333 | 0.337/0.377 | 0.366/0.398 | 0.388/0.424 | 0.340 |
+| ETTm1 | 0.285/0.331 | 0.324/0.356 | 0.361/0.378 | 0.421/0.411 | 0.348 |
+| ETTm2 | 0.167/0.250 | 0.224/0.288 | 0.276/0.322 | 0.363/0.378 | 0.258 |
+
+**Comparison vs Published SOTA (all published methods use input_len=96):**
+| Dataset | v105 Avg | interPDN | xPatch | iTransformer | PatchTST | DLinear |
+|---------|----------|----------|--------|-------------|----------|---------|
+| ETTh1 | 0.404 (s336) | **0.378** | 0.395 | 0.418 | 0.413 | 0.420 |
+| ETTh2 | 0.340 (s512) | **0.293** | 0.395 | 0.340 | 0.387 | 0.413 |
+| ETTm1 | 0.348 (s336) | **0.337** | 0.344 | 0.348 | 0.351 | 0.357 |
+| ETTm2 | 0.258 (s336) | **0.239** | 0.243 | 0.288 | 0.262 | 0.298 |
+
+**Analysis:**
+- v105 is competitive with iTransformer and PatchTST on most datasets
+- On ETTh1-96, v105 (0.358) beats iTransformer (0.361) and is close to xPatch (0.355)
+- On ETTh2, v105 with s512 matches iTransformer but trails interPDN significantly
+- On ETTm2, v105 (0.258) beats iTransformer (0.288) and PatchTST (0.262)
+- Despite using longer input (s336/s512), v105 does not consistently outperform methods using s96
+- interPDN is clearly the strongest baseline, outperforming v105 on all datasets
+- Key gap: v105 avg vs interPDN avg is ~0.02-0.05 MSE per dataset
+
+**Note:** ETTm1/ETTm2 experiments using old benchmark settings (nh=24) due to system OOM from concurrent processes. Verified ETTm1-192 new (0.3237) ≈ old (0.3240), confirming nh=16 vs nh=24 makes negligible difference.
