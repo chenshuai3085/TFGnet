@@ -2784,3 +2784,20 @@ Based on PatchMLP (AAAI 2025) paper insights:
 ### Full Results Summary (pred_len=96):
 - **ETTh1 (s336)**: 0.3582 — competitive with xPatch (0.355), beats GTR (0.367), PatchTST (0.414), iTransformer (0.386)
 - **ETTh2 (s512)**: 0.2704 — beats GTR (0.290), iTransformer (0.291), PatchTST (0.297)
+
+## Phase 7: Full ETT Benchmark (v105)
+
+Running comprehensive benchmark: 4 ETT datasets × 4 prediction lengths = 16 experiments.
+Settings:
+- ETTh1: s336, lr=0.0005, ps=24, ATAN_MAE
+- ETTh2: s512, lr=0.001, ps=16, ATAN_MAE
+- ETTm1: s336, lr=0.001, ps=16, ATAN_MAE
+- ETTm2: s336, lr=0.001, ps=16, ATAN_MAE
+
+Results (pending):
+| Dataset | 96 | 192 | 336 | 720 | Avg |
+|---------|-----|-----|-----|-----|-----|
+| ETTh1 | pending | pending | pending | pending | pending |
+| ETTh2 | pending | pending | pending | pending | pending |
+| ETTm1 | pending | pending | pending | pending | pending |
+| ETTm2 | pending | pending | pending | pending | pending |
