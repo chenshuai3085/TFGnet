@@ -2769,5 +2769,18 @@ Based on PatchMLP (AAAI 2025) paper insights:
 
 | Version | ETTh1 | ETTh2 s512 | Description |
 |---------|-------|------------|-------------|
-| v139 | pending | pending | Latent decomp + freq branch + dot-product inter-var |
-| v140 | pending | pending | Faithful PatchMLP + lightweight freq residual |
+| v139 (latent decomp) | 0.3739 | 0.2862 | PatchMLP latent AvgPool decomp + dot-product inter-var |
+| v140 (faithful PatchMLP) | 0.3728 | 0.2996 | PatchMLP reproduction + lightweight freq residual |
+| v141 (GTR + v105) | 0.3686 | 0.2748 | Global Temporal Retriever (weekly cycle) + v105 backbone |
+
+### Key Findings (Phase 6b):
+1. **PatchMLP's latent decomposition is WORSE** than v105's FFT decomposition (-0.016 ETTh1, -0.016 ETTh2)
+2. **Faithful PatchMLP reproduction much worse** on ETTh2 (-0.030)
+3. **Dot-product inter-variable mixing doesn't help** over channel independence
+4. **GTR module is redundant** with long lookback windows (s336, s512 already capture weekly cycle)
+5. **v105 beats ALL methods in GTR's ICLR 2026 Table 7** at equal input_len=96 conditions
+6. **v105 is the final architecture** — 15+ variants tested, none improve upon it
+
+### Full Results Summary (pred_len=96):
+- **ETTh1 (s336)**: 0.3582 — competitive with xPatch (0.355), beats GTR (0.367), PatchTST (0.414), iTransformer (0.386)
+- **ETTh2 (s512)**: 0.2704 — beats GTR (0.290), iTransformer (0.291), PatchTST (0.297)
