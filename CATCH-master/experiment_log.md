@@ -2695,3 +2695,79 @@ The Recipe1 variant (lr=0.0005, AdamW, 30ep, patience=10) gets ETTh2=0.2784
 All v112-v119 used Recipe1, so their ETTh2 numbers may improve ~0.003 with the baseline recipe.
 
 Next: hyperparameter sweep with baseline recipe + capacity experiments (d_model=128, 3 layers, different patch sizes).
+
+---
+
+## Phase 6: Channel Mixing & Architectural Exploration (v130-v138)
+
+### Multi-seed analysis (v105 ETTh2 s512):
+| Seed | MSE |
+|------|-----|
+| 2023 (default) | 0.2704 |
+| 42 | 0.2774 |
+| 2024 | 0.2742 |
+| 12345 | 0.2746 |
+| **Average** | **0.2742** |
+
+Default seed 2023 is a lucky seed. True performance is ~0.274.
+
+### HP Combo Sweep (ETTh2 s512):
+All combinations tested; none beat baseline 0.2704. s512+dropout=0.05 tied at 0.2703.
+
+### Channel Mixing & Architecture Results (v130-v138):
+
+| Version | ETTh1 | ETTh2 s512 | Description |
+|---------|-------|------------|-------------|
+| **v105 (baseline)** | **0.3582** | **0.2704** | FFT decomp + PatchMLP + FreqBranch + TGB |
+| v130 (linear channel mix) | 0.3659 | 0.2700 | Post-prediction linear channel mixing |
+| v131 (SA channel mix) | 0.3632 | 0.2707 | Self-attention channel mixing (CPiRi-inspired) |
+| v132 (global cycle embed) | 0.3618 | 0.2699 | GTR-inspired learnable daily/weekly cycle embedding |
+| v133 (cross-channel feat) | 0.3670 | 0.2839 | Feature-level cross-channel attention inside PatchMLP |
+| v134 (dual-scale patch) | 0.3631 | 0.2769 | Parallel coarse+fine PatchMLPs |
+| v135 (pos-neg freq) | 0.3612 | 0.2702 | Separate positive/negative freq pathways + bandwise |
+| v136 (MA decomp) | 0.3649 | 0.2873 | MovingAvg decomposition instead of FFT-based |
+| v137 (no decomp) | 0.3637 | 0.2893 | Full-signal through all branches, softmax gating |
+| v138 (attention mixer) | 0.3591 | 0.2782 | Self-attention token mixing instead of linear |
+
+### Data Analysis (ETTh2):
+- Dominant period: 8710h (363 days) — **far beyond seq_len=512**
+- ETTh2 is trend-dominated, not periodic
+- Daily 24h cycle is 2nd strongest but 15x weaker than trend
+- Per-variable period heterogeneity (HUFL/HULL/MULL/LUFL: full-length, MUFL: 5807h, OT: 8710h)
+- More high-frequency content than ETTh1 (80% power in top-25 freq vs 88% for ETTh1)
+
+### Key Findings (Phase 6):
+1. **ALL 8+ variants fail to improve upon v105** — architecture is robust but stuck
+2. **Channel mixing hurts ETTh1** consistently (-0.003 to -0.009)
+3. **Cross-channel attention hurts ETTh2 badly** (v133: +0.014 MSE)
+4. **FFT decomposition > MA decomposition** (v136 much worse on ETTh2)
+5. **Multi-scale patching doesn't help** (v134: +0.007 on ETTh2)
+6. **Enhanced freq branch is neutral** (v135: same within noise)
+7. **v105's architecture is at or near a local optimum for ~150K params**
+8. **No decomposition hurts badly** (v137 ETTh2: +0.019 MSE)
+9. **Self-attention token mixing doesn't help** (v138: worse on both datasets)
+
+### Extended Training Results (v105 ETTh2 s512):
+
+| Experiment | ETTh2 MSE | vs baseline 0.2704 |
+|---|---|---|
+| 30ep lr=3e-4 | 0.2751 | -0.005 worse |
+| **dropout=0.2** | **0.2696** | **+0.001 better** |
+| MSE loss | 0.2858 | -0.015 much worse |
+
+Findings:
+- ATAN_MAE loss >> MSE loss (0.015 gap)
+- dropout=0.2 marginal improvement (within noise)
+- Longer training with lower LR doesn't help
+
+### Phase 6b: PatchMLP-Inspired Architectures (v139-v140)
+
+Based on PatchMLP (AAAI 2025) paper insights:
+1. **Multi-Scale Patch Embedding**: multiple patch sizes concatenated
+2. **Latent-space decomposition**: AvgPool AFTER embedding, not raw signal
+3. **Dot-product inter-variable**: multiplicative cross-variable mixing
+
+| Version | ETTh1 | ETTh2 s512 | Description |
+|---------|-------|------------|-------------|
+| v139 | pending | pending | Latent decomp + freq branch + dot-product inter-var |
+| v140 | pending | pending | Faithful PatchMLP + lightweight freq residual |
